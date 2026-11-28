@@ -75,7 +75,7 @@ ranking:
 | Gap | Severity | Why it matters | Current state |
 |---|---|---|---|
 | Tests not wired to CI | ~~P1~~ **Addressed** | Tests only run when someone remembers to run them locally, not on every change | `.github/workflows/tests.yml` runs the suite on every push/PR across Python 3.10-3.12, using the Actions-provided token so live integration tests get a real chance to run, not just skip; verified running in a real hosted repo from 25 Nov 2026 (first run red on a test defect, since fixed; green on all three versions), see §6 and §10 |
-| No coverage measurement | P2 | 127 tests sounds substantial; the actual percentage of the codebase they exercise is unmeasured | No coverage tool configured |
+| No coverage measurement | P2 | 207 tests sounds substantial; the actual percentage of the codebase they exercise is unmeasured | No coverage tool configured |
 | Renderers and MCP tool wrappers untested by test code | ~~P1~~ **Partially addressed** | `generate_report.py`, `generate_dashboard.py`, and `mcp_server.py`'s tool logic were verified manually and visually, not by automated tests | `generate_dashboard.py` now has render tests (`tests/test_dashboard_render.py`: no spend on the page, no stale claims, text from data files escaped, wording checks). `generate_report.py` and the MCP tool wrappers are still verified once, not regression-protected |
 | No evaluation framework for the agent layer | ~~P1~~ **Partially addressed** | Nothing systematically checked the agent's scaffolding, let alone whether its live judgment stays grounded in tool results over time | `tests/test_agent_eval.py` drives the real `mcp_server.py` subprocess through `agent_client.py`'s real tool-use loop with a scripted model, and already caught two real bugs (see `INCIDENT_LOG.md` #5–#6). This tests the scaffolding the model runs on (tool-schema conversion, multi-round orchestration, structured errors, the call cap) — it does NOT test a live model's actual judgment, which still requires a credential and remains fully untested. Don't let "there's an eval suite now" become "the agent is evaluated" |
 | Never tested at real scale | P2 | Five repos, not forty; no load testing performed | Fixture-scale only |
@@ -350,14 +350,14 @@ but had not been observed deciding correctly across real hosted ticks.
 That observation began on 25 Nov 2026 and is reported in §10, including
 the two places where the observation showed the scheduler deciding wrongly.
 
-## 10. Progress: the first hosted days (25 to 27 Nov 2026)
+## 10. Progress: the first hosted days (25 to 28 Nov 2026)
 
 The project was published to a public GitHub repository and the
 `unattended-pull` job ran on real ticks. This section records what was
 observed, what went wrong, and what is still unobserved, in the same
 three-way split used elsewhere in this project. The count of defects found
 is reconciled in `INCIDENT_LOG.md` and quoted here: ten found by running
-(six before hosting, four after) and five found by reading or reasoning.
+(six before hosting, four after) and seven found by reading or reasoning.
 
 **Observed, in the hosted environment:**
 
@@ -365,21 +365,29 @@ is reconciled in `INCIDENT_LOG.md` and quoted here: ten found by running
   that was red because of a test-suite defect (addendum A).
 - Five of five tracked repositories pulled live under the current
   pipeline, repeatedly (25 Nov 16:02Z and 16:06Z; 26 Nov 07:26Z; 27 Nov
-  10:49Z).
+  10:49Z; 28 Nov 16:35Z).
 - Scheduler state surviving between separate runs: a later run read an
   earlier run's log and decided on it, and a bot commit saved the state
   after every tick.
 - A manual run on 27 Nov at 10:49Z correctly deciding `baseline_due`
   after 27.4 hours.
-- Three quiet ticks under the commit-SHA check (26 Nov 18:04Z, 27 Nov
-  06:27Z and 17:48Z), each reporting no changed repos. The pulled data
+- Four quiet ticks under the commit-SHA check (26 Nov 18:04Z, 27 Nov
+  06:27Z and 17:48Z, 28 Nov 06:02Z), each reporting no changed repos. The pulled data
   agrees: `days_since_last_commit` rose by one per day for the repos
   checked.
-- A scheduled run executing, with the run log itself recording
-  `"trigger": "schedule"` (27 Nov 17:48Z). The five ticks between 25 Nov
-  23:57Z and 27 Nov 17:48Z were reported by the owner as scheduled; the
-  earlier four predate the trigger field, so their trigger is not in the
-  log.
+- Scheduled runs executing, with the run log itself recording
+  `"trigger": "schedule"` (27 Nov 17:48Z, 28 Nov 06:02Z and 16:35Z). The
+  five ticks between 25 Nov 23:57Z and 27 Nov 17:48Z were reported by the
+  owner as scheduled; the earlier four predate the trigger field, so their
+  trigger is not in the log.
+- A scheduled tick performing the baseline pull: 28 Nov 16:35Z, decision
+  `baseline_due` at 29.8 hours, five of five repos, state committed by the
+  bot at 16:36Z.
+- The CI-built dashboard from that pull. It matched a regeneration from the
+  committed data except for the generation timestamps, and the run's
+  independent git-based check matched all five last-commit dates. That
+  check covers commit dates only; nothing independent checks the issue,
+  ticket, CI-status or merged-PR counts.
 
 **What went wrong:** two false early pulls (25 Nov 16:06Z, 26 Nov
 07:26Z), each putting a pull inside the first 24 hours. The cap of 3
@@ -390,16 +398,38 @@ the ETag change was never established. Neither triggered an alert,
 because `pulse_alert.py` watches for failed runs, not for a successful run
 that should not have happened (`OPERATIONAL_INCIDENTS.md`).
 
-**Still unobserved:** a scheduled tick performing the baseline pull; a
-real commit causing an early pull (unit-tested only); `pulse_alert.py`
-firing or a webhook delivering; a live model; the CI-built dashboard (no
-pull has run since it changed). Scheduled ticks have not landed on the
-cron slots, and the reason is not established.
+**Still unobserved:** a real commit causing an early pull (unit-tested
+only); `pulse_alert.py` firing or a webhook delivering; a live model; and,
+for the 28 Nov pull, whether ticket and merged-PR counts reached the page
+limit (the pull did not record it). The full 207-test suite has not yet run
+on a hosted runner. Scheduled ticks have not landed on the cron slots: on
+28 Nov they were at 06:02Z and 16:35Z, with none recorded at the 08:00Z
+slot, and the reason is not established.
 
-**Scale of the evidence:** just over two days of hosted operation,
+**Scale of the evidence:** just over three days of hosted operation,
 against a bar of weeks. This section closes the gap between "never run in
 a hosted repo" and "has run in one"; it does not close the gap to "has run
 unattended for a real stretch of time".
+
+**Found on 28 Nov, reviewing the CI-built dashboard.** Two defects, both
+by reading, counted separately from the ten (`INCIDENT_LOG.md` addenda H
+and I). H: every list the pull reads is a single page, and for two of the
+five repositories the open-item page was certainly full (GitHub's own
+total was 7,594 and 258), so their open-issue counts of 47 and 49 were
+floors presented as exact, under a page that said "Nothing is estimated".
+Fixed by recording whether each page was full and marking capped counts
+(**≥**, "at least"); pagination is not implemented, so the true counts are
+not known. I: `run_tests.py` loaded a fixed list of modules, which left the
+health and dashboard tests (34 then) out of CI; the 127 quoted in the
+documents counted only the runner's list, and the suite on disk was 161.
+Fixed by discovery plus a test that compares the runner with the files on
+disk. The review also corrected presentation: decision text now agrees with
+the number of projects named, the run record's pull count says it includes
+the latest pull, and the manual run of 27 Nov 10:49Z carries a note.
+
+**Open, found in the same reading, not fixed:** a failed issue or ticket
+read is recorded as 0 rather than as unknown, so a rate-limited pull could
+show 0 open issues for a repository. It has no test and no alert.
 
 **Also found and fixed:** a test in the suite deleted the real
 `pull_results.json` from any working copy that held one (addendum F;

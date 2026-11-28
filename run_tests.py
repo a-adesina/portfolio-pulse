@@ -1,9 +1,8 @@
 """
 Portfolio Pulse — Test Runner
 ================================
-Runs the full test suite (tests/test_pulse_core.py, tests/test_github_pull.py,
-tests/test_agent_eval.py, tests/test_pulse_alert.py), captures structured
-results, and writes a timestamped TEST_REPORT.md, the same "run it, save
+Runs the full test suite (every tests/test_*.py module, found by
+discovery), captures structured results, and writes a timestamped TEST_REPORT.md, the same "run it, save
 the real output, that saved output is the evidence" pattern as
 verify_pull.py and the MCP verification log.
 
@@ -26,15 +25,18 @@ from datetime import datetime, timezone
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 
+def build_suite():
+    """Every tests/test_*.py module, found by discovery. An explicit list
+    here once left two modules (test_pulse_health, test_dashboard_render)
+    out of both this report and CI without anyone noticing, so a new test
+    file is picked up by being created, not by being remembered."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    return unittest.TestLoader().discover(
+        start_dir=os.path.join(here, "tests"), pattern="test_*.py", top_level_dir=here)
+
+
 def run_suite():
-    loader = unittest.TestLoader()
-    suite = unittest.TestSuite()
-    suite.addTests(loader.loadTestsFromName("tests.test_pulse_core"))
-    suite.addTests(loader.loadTestsFromName("tests.test_github_pull"))
-    suite.addTests(loader.loadTestsFromName("tests.test_agent_eval"))
-    suite.addTests(loader.loadTestsFromName("tests.test_pulse_alert"))
-    suite.addTests(loader.loadTestsFromName("tests.test_grounding_eval"))
-    suite.addTests(loader.loadTestsFromName("tests.test_pulse_scheduler"))
+    suite = build_suite()
 
     buf = io.StringIO()
     runner = unittest.TextTestRunner(stream=buf, verbosity=2)

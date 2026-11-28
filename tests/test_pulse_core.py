@@ -22,9 +22,11 @@ import pulse_core
 
 def gh_row(repo="test/repo", days_since_commit=5, stale=False, ci_status="success",
            open_issues=10, tickets_opened=2, tickets_closed=2, prs_merged=3,
-           default_branch="main"):
-    """A minimal, valid github_status_pull.py-shaped record for one repo."""
-    return {
+           default_branch="main", **extra):
+    """A minimal, valid github_status_pull.py-shaped record for one repo.
+    Extra keyword arguments are added to the record as given (used for the
+    page-limit flags and GitHub's open-item total)."""
+    rec = {
         repo: {
             "default_branch": default_branch,
             "days_since_last_commit": days_since_commit,
@@ -36,6 +38,8 @@ def gh_row(repo="test/repo", days_since_commit=5, stale=False, ci_status="succes
             "prs_merged_last_30d": prs_merged,
         }
     }
+    rec[repo].update(extra)
+    return rec
 
 
 def budget_row(repo="test/repo", planned=10000.0, spent=5000.0):
@@ -322,6 +326,105 @@ class DeriveDecisionsTests(unittest.TestCase):
 
     def test_empty_portfolio_gives_no_decisions(self):
         self.assertEqual(pulse_core.derive_decisions([]), [])
+
+
+class PageLimitTests(unittest.TestCase):
+    """Counts come from one page of results. A count read from a full page
+    is a lower bound, and the rows must say so rather than present it as exact."""
+
+    def test_total_at_or_above_one_page_marks_open_issues_as_capped(self):
+        r = _rows(dict(repo="big/big", open_issues=47, open_issues_total_field_includes_prs=7594))[0]
+        self.assertTrue(r["open_issues_capped"])
+
+    def test_total_below_one_page_is_exact(self):
+        r = _rows(dict(repo="small/small", open_issues=5, open_issues_total_field_includes_prs=56))[0]
+        self.assertFalse(r["open_issues_capped"])
+
+    def test_total_of_exactly_one_page_counts_as_capped(self):
+        r = _rows(dict(repo="edge/edge", open_issues=40, open_issues_total_field_includes_prs=pulse_core.LIST_PAGE_SIZE))[0]
+        self.assertTrue(r["open_issues_capped"])
+
+    def test_recorded_flag_wins_over_the_total(self):
+        r = _rows(dict(repo="x/x", open_issues=3, open_issues_capped=False, open_issues_total_field_includes_prs=7594))[0]
+        self.assertFalse(r["open_issues_capped"])
+        r = _rows(dict(repo="y/y", open_issues=3, open_issues_capped=True))[0]
+        self.assertTrue(r["open_issues_capped"])
+
+    def test_no_total_and_no_flag_is_not_marked(self):
+        self.assertFalse(_rows(dict(repo="z/z"))[0]["open_issues_capped"])
+
+    def test_missing_ticket_and_pr_flags_are_unknown_not_false(self):
+        r = _rows(dict(repo="old/pull"))[0]
+        self.assertIsNone(r["tickets_capped"])
+        self.assertIsNone(r["prs_merged_capped"])
+
+    def test_recorded_ticket_and_pr_flags_are_carried_through(self):
+        r = _rows(dict(repo="new/pull", tickets_capped=True, prs_merged_capped=False))[0]
+        self.assertIs(r["tickets_capped"], True)
+        self.assertIs(r["prs_merged_capped"], False)
+
+    def test_page_size_constant_matches_the_pull(self):
+        import github_status_pull
+        self.assertEqual(pulse_core.LIST_PAGE_SIZE, github_status_pull.LIST_PAGE_SIZE)
+
+    def test_decision_evidence_says_at_least_for_a_capped_count(self):
+        items = pulse_core.derive_decisions(_rows(dict(
+            repo="big/big", open_issues=47, prs_merged=0, open_issues_total_field_includes_prs=7594)))
+        stuck = [i for i in items if "no merges" in i["title"]][0]
+        self.assertIn("at least 47 open issues", stuck["evidence"][0])
+
+    def test_decision_evidence_is_plain_for_an_exact_count(self):
+        items = pulse_core.derive_decisions(_rows(dict(
+            repo="small/small", open_issues=30, prs_merged=0, open_issues_total_field_includes_prs=40)))
+        stuck = [i for i in items if "no merges" in i["title"]][0]
+        self.assertNotIn("at least", stuck["evidence"][0])
+        self.assertIn("30 open issues", stuck["evidence"][0])
+
+    def test_position_statement_says_at_least_for_capped_counts(self):
+        r = _rows(dict(repo="big/big", open_issues=47, tickets_opened=48, tickets_closed=14,
+                       tickets_capped=True, open_issues_total_field_includes_prs=7594))[0]
+        text = pulse_core.interpret_row(r)
+        self.assertIn("at least 47 open in total", text)
+        self.assertIn("at least 48 opened against at least 14 closed", text)
+
+
+class DecisionWordingTests(unittest.TestCase):
+    """The decision line must agree with the number of projects in the title:
+    'each' and 'these' are wrong for a single project."""
+
+    def _decision(self, specs, title_part):
+        items = pulse_core.derive_decisions(_rows(*specs))
+        return [i for i in items if title_part in i["title"]][0]["decision"]
+
+    def test_one_archive_candidate_reads_as_singular(self):
+        d = self._decision([dict(repo="a/a", stale=True, days_since_commit=500)], "over a year")
+        self.assertIn("retire it", d)
+        self.assertNotIn("each", d)
+
+    def test_two_archive_candidates_read_as_plural(self):
+        d = self._decision([dict(repo="a/a", stale=True, days_since_commit=500),
+                            dict(repo="b/b", stale=True, days_since_commit=600)], "over a year")
+        self.assertIn("each", d)
+
+    def test_one_quiet_project_reads_as_singular(self):
+        d = self._decision([dict(repo="a/a", stale=True, days_since_commit=40)], "gone quiet")
+        self.assertNotIn("each", d)
+        self.assertTrue(d.startswith("Confirm it is finished"))
+
+    def test_two_quiet_projects_read_as_plural(self):
+        d = self._decision([dict(repo="a/a", stale=True, days_since_commit=40),
+                            dict(repo="b/b", stale=True, days_since_commit=50)], "gone quiet")
+        self.assertTrue(d.startswith("For each"))
+
+    def test_one_stuck_project_reads_as_singular(self):
+        d = self._decision([dict(repo="a/a", open_issues=30, prs_merged=0)], "no merges")
+        self.assertIn("for it", d)
+        self.assertNotIn("these", d)
+
+    def test_two_stuck_projects_read_as_plural(self):
+        d = self._decision([dict(repo="a/a", open_issues=30, prs_merged=0),
+                            dict(repo="b/b", open_issues=40, prs_merged=0)], "no merges")
+        self.assertIn("for these", d)
 
 
 if __name__ == "__main__":

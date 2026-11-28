@@ -51,18 +51,21 @@ CODE_HEALTH_COLOR = {
 }
 
 
-def _fmt_num(v):
-    return f"{v:,}" if isinstance(v, int) else "—"
+def _fmt_num(v, capped=False):
+    if not isinstance(v, int):
+        return "—"
+    return f"≥{v:,}" if capped else f"{v:,}"
 
 
 def _fmt_days(days):
     return f"{days:,}d ago" if isinstance(days, int) else "—"
 
 
-def _fmt_tickets(opened, closed):
+def _fmt_tickets(opened, closed, capped=False):
     if opened is None:
         return "—"
-    return f"{opened}↑ / {closed}↓"
+    mark = "≥" if capped else ""
+    return f"{mark}{opened}↑ / {mark}{closed}↓"
 
 
 def _fmt_ts(dt):
@@ -86,9 +89,9 @@ def render_row(r):
       <td class="repo">{_e(r['repo'])}</td>
       <td><span class="pill" style="color:{health_color}">{_e(r['code_health'].lower())}</span></td>
       <td class="num">{_fmt_days(r['days_since_commit'])}</td>
-      <td class="num">{_fmt_num(r['open_issues'])}</td>
-      <td class="num">{_fmt_tickets(r['tickets_opened'], r['tickets_closed'])}</td>
-      <td class="num">{_fmt_num(r['prs_merged_30d'])}</td>
+      <td class="num">{_fmt_num(r['open_issues'], r['open_issues_capped'])}</td>
+      <td class="num">{_fmt_tickets(r['tickets_opened'], r['tickets_closed'], r['tickets_capped'])}</td>
+      <td class="num">{_fmt_num(r['prs_merged_30d'], r['prs_merged_capped'])}</td>
     </tr>"""
 
 
@@ -115,7 +118,7 @@ def render_health(h):
     chips = []
     for x in h["history"]:
         cls = "chip-pull" if x["pulled"] else "chip-skip"
-        if x["note"]:
+        if x["note"] and x.get("note_kind") != "info":
             cls = "chip-flag"
         trig = f' · {_e(x["trigger"])}' if x["trigger"] else ""
         chips.append(f'<span class="chip {cls}">{_fmt_iso(x["ts"])} {_e(x["label"])}{trig}</span>')
@@ -125,6 +128,10 @@ def render_health(h):
         f'<div class="chip-note"><span class="mono">{_fmt_iso(x["ts"])}</span> {_e(x["note"])}</div>'
         for x in h["history"] if x["note"]
     )
+
+    if any(not x["trigger"] for x in h["history"]):
+        notes += ('<div class="chip-note">Entries without a trigger label were recorded before the '
+                  'trigger field was added to the run log.</div>')
 
     ld_txt = _e(ld["label"]) if ld else "—"
     ld_sub = ""
@@ -138,6 +145,7 @@ def render_health(h):
       <div class="facts">
         <div><div class="fact-label">Last pull</div><div class="fact-value">{_fmt_ts(last)}</div><div class="fact-sub">{_e(res_txt)}</div></div>
         <div><div class="fact-label">Pulls in last {h['window_hours']}h</div><div class="fact-value">{h['pulls_in_window']} of {h['cap']} allowed</div>
+          <div class="fact-sub">counted including the latest pull</div>
           <div class="bar"><div class="bar-fill" style="width:{pct}%"></div></div></div>
         <div><div class="fact-label">Next baseline pull due</div><div class="fact-value">{_fmt_ts(h['next_baseline_due'])}</div><div class="fact-sub">sooner only if a repo's code changes</div></div>
         <div><div class="fact-label">Last decision</div><div class="fact-value">{ld_txt}</div><div class="fact-sub">{ld_sub}</div></div>
@@ -157,6 +165,28 @@ def render_position(r):
     </div>"""
 
 
+def render_cap_notes(rows):
+    """List items for the limits panel about counts that are lower bounds.
+    The pull reads one page per list with no pagination, so a repository
+    with more than a page shows a floor, marked with a leading '≥'."""
+    pulled = [r for r in rows if r["delivery_flag"] != "NO DATA (not pulled)"]
+    marked = []
+    for key, label in (("open_issues_capped", "open issues"),
+                       ("tickets_capped", "ticket activity"),
+                       ("prs_merged_capped", "merged PRs")):
+        names = [r["repo"] for r in pulled if r.get(key)]
+        if names:
+            marked.append(f"{label} for {', '.join(_e(n) for n in names)}")
+    items = []
+    if marked:
+        items.append("<li>Shown with ≥ this cycle because the page limit was reached, so the real figure is at "
+                     "least this: " + "; ".join(marked) + ".</li>")
+    if any(r["tickets_capped"] is None or r["prs_merged_capped"] is None for r in pulled):
+        items.append("<li>Whether ticket activity and merged PRs reached the page limit was not recorded for this "
+                     "pull, so those two columns are shown unmarked and could be understated on a busy repository.</li>")
+    return "".join(items)
+
+
 def render_dashboard(rows, portfolio_position, decisions, health, generated_at, data_note):
     counts = {"critical": 0, "watch": 0, "clear": 0, "unknown": 0}
     for r in rows:
@@ -172,6 +202,7 @@ def render_dashboard(rows, portfolio_position, decisions, health, generated_at, 
     if counts["unknown"]:
         summary_bits.append(f'<span class="stat"><span class="dot" style="background:{RISK_COLOR["unknown"]}"></span>{counts["unknown"]} no data</span>')
     summary_html = "".join(summary_bits)
+    cap_notes_html = render_cap_notes(rows)
 
     rows_html = "\n".join(render_row(r) for r in rows)
     positions_html = "\n".join(render_position(r) for r in rows)
@@ -312,7 +343,8 @@ def render_dashboard(rows, portfolio_position, decisions, health, generated_at, 
     <div class="section-label" style="margin-top:28px">What this page is built on, and what it leaves out</div>
     <div class="limits">
       <ul>
-        <li>Every figure comes from GitHub's API or from the scheduler's own run log. Nothing is estimated.</li>
+        <li>Every figure comes from GitHub's API or from the scheduler's own run log. Nothing is estimated. Counts are read from one page of results (up to {github_status_pull.LIST_PAGE_SIZE} open items, {github_status_pull.LIST_PAGE_SIZE} ticket records, {github_status_pull.CLOSED_PR_PAGE_SIZE} recently closed PRs), so on a large repository they are lower bounds, marked ≥.</li>
+        {cap_notes_html}
         <li>No spend or budget figures: there is no real budget feed behind this demonstration, so none are shown.</li>
         <li>Activity signals, not effort or quality. A quiet repository can be a finished one; a red build can be a flaky test.</li>
         <li>"Stale" means no commit on the default branch for more than {github_status_pull.STALENESS_THRESHOLD_DAYS} days.</li>

@@ -50,8 +50,10 @@ single time, and this entire cadence would silently never apply. That's
 a real dependency this mechanism has on how it's hosted, named here
 on purpose, the same discipline as every other "this needs a real hosted
 repo to actually prove" limitation already in SOW.md and README.md. It
-has not been observed running end-to-end in a real hosted repo (same
-stated boundary as the rest of the unattended-pull job).
+was first run in a real hosted repo on 25 Nov 2026, and the cap,
+baseline and state persistence have since been seen working across
+separate runs, including a scheduled baseline pull on 28 Nov
+(GAP_ANALYSIS.md section 10 lists what is and is not yet observed).
 
 What the change check compares, and why it changed twice after the first
 hosted runs. Version 1 sent a conditional request (ETag / If-None-Match)

@@ -68,7 +68,8 @@ repeat.
   commit visible in the pulled data. The reason the ETag changed was not
   established. See `INCIDENT_LOG.md` part D.
 - **Fix and test:** the check now compares the newest commit SHA instead
-  of the ETag. Regression tests added. Three quiet ticks have followed
-  with no false changes (2026-11-26 18:04Z, 2026-11-27 06:27Z and 17:48Z).
+  of the ETag. Regression tests added. Four quiet ticks have followed
+  with no false changes (2026-11-26 18:04Z, 2026-11-27 06:27Z and 17:48Z,
+  2026-11-28 06:02Z).
 - **Alert or monitoring change:** none. A decision-history view was added
   to the dashboard.

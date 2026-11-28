@@ -102,6 +102,21 @@ class SummarizeTests(unittest.TestCase):
         self.assertEqual(h[0]["note"], "a note")
         self.assertIsNone(h[1]["note"])
 
+    def test_plain_string_note_is_a_defect_note(self):
+        ev = [dec("2026-11-27T01:00:00Z", "priority_change_detected", True)]
+        h = pulse_health.summarize(ev, NOW, annotations={"2026-11-27T01:00:00Z": "a note"})["history"]
+        self.assertEqual(h[0]["note_kind"], "defect")
+
+    def test_info_note_keeps_its_kind_and_text(self):
+        ev = [dec("2026-11-27T01:00:00Z", "baseline_due", True)]
+        ann = {"2026-11-27T01:00:00Z": {"text": "manual run", "kind": "info"}}
+        h = pulse_health.summarize(ev, NOW, annotations=ann)["history"]
+        self.assertEqual((h[0]["note"], h[0]["note_kind"]), ("manual run", "info"))
+
+    def test_entry_without_a_note_has_no_note_kind(self):
+        h = pulse_health.summarize([dec("2026-11-27T01:00:00Z", "not_due")], NOW)["history"]
+        self.assertIsNone(h[0]["note_kind"])
+
     def test_last_decision_is_the_newest(self):
         ev = [dec("2026-11-27T01:00:00Z", "not_due"), dec("2026-11-27T02:00:00Z", "baseline_due", True)]
         self.assertEqual(pulse_health.summarize(ev, NOW)["last_decision"]["reason"], "baseline_due")
@@ -132,6 +147,21 @@ class LoadTests(unittest.TestCase):
         with open(p, "w") as f:
             json.dump({"decisions": {"a": "ok", "b": 5}}, f)
         self.assertEqual(pulse_health.load_annotations(p), {"a": "ok"})
+
+    def test_annotations_accepts_the_object_form_and_defaults_unknown_kind_to_defect(self):
+        d = tempfile.mkdtemp()
+        p = os.path.join(d, "a.json")
+        with open(p, "w") as f:
+            json.dump({"decisions": {"a": {"text": "t", "kind": "info"}, "b": {"text": "u", "kind": "weird"},
+                                     "c": {"kind": "info"}}}, f)
+        self.assertEqual(pulse_health.load_annotations(p),
+                         {"a": {"text": "t", "kind": "info"}, "b": {"text": "u", "kind": "defect"}})
+
+    def test_shipped_file_marks_the_manual_baseline_run_as_info(self):
+        p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "decision_annotations.json")
+        note = pulse_health.load_annotations(p).get("2026-11-27T10:49:22Z")
+        self.assertIsInstance(note, dict)
+        self.assertEqual(note["kind"], "info")
 
     def test_shipped_annotations_file_parses_and_has_notes(self):
         p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "decision_annotations.json")

@@ -43,6 +43,11 @@ STALE_ARCHIVE_CANDIDATE_DAYS = 365
 # number is a judgement about the portfolio, not a fact about GitHub.
 
 BACKLOG_NO_THROUGHPUT_OPEN_ISSUES = 25
+# Size of the page the pull reads for open items. Kept equal to
+# github_status_pull.LIST_PAGE_SIZE (a test asserts they match). GitHub's
+# own open-item total includes PRs, so a total at or above one page proves
+# the page was full, and the open-issue count read from it is a lower bound.
+LIST_PAGE_SIZE = 100
 # A project with at least this many open issues AND no merged PRs in the
 # window is flagged as open work with no delivery against it. Both halves
 # must hold: many open issues alone is normal for a busy project.
@@ -102,6 +107,27 @@ def _code_health_flag(delivery_flag, ci_status):
     return "UNKNOWN"
 
 
+def _open_issues_capped(gh):
+    """True when the open-issue count may be understated. Uses the flag the
+    pull recorded when there is one. Older pulls have none, so fall back to
+    GitHub's open-item total: at or above one page means the page was full."""
+    flag = gh.get("open_issues_capped")
+    if flag is not None:
+        return bool(flag)
+    total = gh.get("open_issues_total_field_includes_prs")
+    return isinstance(total, int) and not isinstance(total, bool) and total >= LIST_PAGE_SIZE
+
+
+def _cnt(n, capped):
+    """A count as text; 'at least N' when it can only be a lower bound."""
+    return f"at least {n}" if capped else f"{n}"
+
+
+def _n_cap(count, word, capped):
+    """'3 PRs', or 'at least 3 PRs' when the count can only be a lower bound."""
+    return f"at least {_n(count, word)}" if capped else _n(count, word)
+
+
 def build_rows(github_data, budget_data, include_budget=True):
     """The one place every signal gets joined, flagged, and interpreted.
     Every renderer calls this rather than re-deriving any of it itself.
@@ -130,6 +156,10 @@ def build_rows(github_data, budget_data, include_budget=True):
             row["tickets_opened"] = gh.get("tickets_opened_recent", 0)
             row["tickets_closed"] = gh.get("tickets_closed_recent", 0)
             row["ticket_net"] = row["tickets_opened"] - row["tickets_closed"]
+            row["open_issues_capped"] = _open_issues_capped(gh)
+            # None means the pull predates the check: unknown, not "no".
+            row["tickets_capped"] = gh.get("tickets_capped")
+            row["prs_merged_capped"] = gh.get("prs_merged_capped")
             row["code_health"] = _code_health_flag(row["delivery_flag"], row["ci_status"])
         else:
             row["default_branch"] = None
@@ -137,6 +167,7 @@ def build_rows(github_data, budget_data, include_budget=True):
             row["delivery_flag"] = "NO DATA (not pulled)"
             row["ci_status"] = "unknown"
             row["tickets_opened"] = row["tickets_closed"] = row["ticket_net"] = None
+            row["open_issues_capped"] = row["tickets_capped"] = row["prs_merged_capped"] = None
             row["code_health"] = "NO DATA"
 
         planned, spent, variance, budget_flag = _budget_fields(bg)
@@ -175,7 +206,7 @@ def interpret_row(row):
         branch = row["default_branch"] or "the default branch"
         parts.append(f"{row['repo']} has gone quiet, {row['days_since_commit']} days since the last commit on {branch}.")
     elif row["delivery_flag"] == "active":
-        parts.append(f"{row['repo']} is actively shipping, {_n(row['prs_merged_30d'], 'PR')} merged in the last 30 days.")
+        parts.append(f"{row['repo']} is actively shipping, {_n_cap(row['prs_merged_30d'], 'PR', row['prs_merged_capped'])} merged in the last 30 days.")
     else:
         parts.append(f"{row['repo']} has no delivery data for this cycle.")
 
@@ -193,14 +224,17 @@ def interpret_row(row):
     # Ticket clause
     if row["tickets_opened"] is not None:
         opened, closed, net = row["tickets_opened"], row["tickets_closed"], row["ticket_net"]
+        tc = row["tickets_capped"]
+        opened_t, closed_t = _cnt(opened, tc), _cnt(closed, tc)
+        open_total = _cnt(row["open_issues"], row["open_issues_capped"])
         if net > 0:
-            parts.append(f"The ticket backlog grew this cycle, {opened} opened against {closed} closed ({row['open_issues']} open in total).")
+            parts.append(f"The ticket backlog grew this cycle, {opened_t} opened against {closed_t} closed ({open_total} open in total).")
         elif net < 0:
-            parts.append(f"The ticket backlog shrank this cycle, {closed} closed against {opened} opened ({row['open_issues']} open in total).")
+            parts.append(f"The ticket backlog shrank this cycle, {closed_t} closed against {opened_t} opened ({open_total} open in total).")
         elif opened or closed:
-            parts.append(f"Ticket flow was balanced this cycle, {opened} opened and {closed} closed ({row['open_issues']} open in total).")
+            parts.append(f"Ticket flow was balanced this cycle, {opened_t} opened and {closed_t} closed ({open_total} open in total).")
         else:
-            parts.append(f"No ticket activity this cycle ({row['open_issues']} open in total).")
+            parts.append(f"No ticket activity this cycle ({open_total} open in total).")
 
     # Budget clause
     bf = row["budget_flag"]
@@ -327,7 +361,9 @@ def derive_decisions(rows):
             "severity": "watch",
             "title": f"{_n(len(quiet), 'project')} gone quiet",
             "evidence": [f"{r['repo']}: {r['days_since_commit']} days since the last commit on {r['default_branch'] or 'the default branch'}." for r in quiet],
-            "decision": "For each, confirm it is finished, dormant by design, or missing an owner, and record which.",
+            "decision": ("Confirm it is finished, dormant by design, or missing an owner, and record which."
+                         if len(quiet) == 1 else
+                         "For each, confirm it is finished, dormant by design, or missing an owner, and record which."),
             "caveat": "A quiet project can be a stable one. The signal says nothing has landed, not that anything is wrong.",
             "repos": [r["repo"] for r in quiet],
         })
@@ -336,7 +372,9 @@ def derive_decisions(rows):
             "severity": "watch",
             "title": f"{_n(len(archive), 'project')} with no commit in over a year",
             "evidence": [f"{r['repo']}: {r['days_since_commit']:,} days since the last commit." for r in archive],
-            "decision": "Decide whether to archive or retire each, and stop carrying it as live work.",
+            "decision": ("Decide whether to archive or retire it, and stop carrying it as live work."
+                         if len(archive) == 1 else
+                         "Decide whether to archive or retire each, and stop carrying it as live work."),
             "caveat": None,
             "repos": [r["repo"] for r in archive],
         })
@@ -348,11 +386,15 @@ def derive_decisions(rows):
             "severity": "watch",
             "title": f"{_n(len(stuck), 'project')} with open work and no merges",
             "evidence": [
-                f"{r['repo']}: {r['open_issues']} open issues, {r['tickets_opened']} opened against "
-                f"{r['tickets_closed']} closed in the window, 0 PRs merged in 30 days."
+                f"{r['repo']}: {_cnt(r['open_issues'], r['open_issues_capped'])} open issues, "
+                f"{_cnt(r['tickets_opened'], r['tickets_capped'])} opened against "
+                f"{_cnt(r['tickets_closed'], r['tickets_capped'])} closed in the window, "
+                f"{_n_cap(r['prs_merged_30d'], 'PR', r['prs_merged_capped'])} merged in 30 days."
                 for r in stuck
             ],
-            "decision": "Decide whether to fund triage and maintenance capacity for these, or formally close out what will not be done.",
+            "decision": ("Decide whether to fund triage and maintenance capacity for it, or formally close out what will not be done."
+                         if len(stuck) == 1 else
+                         "Decide whether to fund triage and maintenance capacity for these, or formally close out what will not be done."),
             "caveat": None,
             "repos": [r["repo"] for r in stuck],
         })
@@ -365,7 +407,7 @@ def derive_decisions(rows):
         items.append({
             "severity": "watch",
             "title": f"{_n(len(growing), 'project')} with a growing backlog",
-            "evidence": [f"{r['repo']}: {r['tickets_opened']} opened against {r['tickets_closed']} closed." for r in growing],
+            "evidence": [f"{r['repo']}: {_cnt(r['tickets_opened'], r['tickets_capped'])} opened against {_cnt(r['tickets_closed'], r['tickets_capped'])} closed." for r in growing],
             "decision": "Decide whether the team has the capacity this work needs, or whether scope should move.",
             "caveat": None,
             "repos": [r["repo"] for r in growing],
@@ -387,7 +429,7 @@ def derive_decisions(rows):
         items.append({
             "severity": "clear",
             "title": f"{_n(len(clear), 'project')} {'needs' if len(clear) == 1 else 'need'} no action",
-            "evidence": [f"{r['repo']}: active, checks passing, {_n(r['prs_merged_30d'], 'PR')} merged in 30 days, {_n(r['open_issues'], 'open issue')}." for r in clear],
+            "evidence": [f"{r['repo']}: active, checks passing, {_n_cap(r['prs_merged_30d'], 'PR', r['prs_merged_capped'])} merged in 30 days, {_n_cap(r['open_issues'], 'open issue', r['open_issues_capped'])}." for r in clear],
             "decision": "None this cycle.",
             "caveat": None,
             "repos": [r["repo"] for r in clear],

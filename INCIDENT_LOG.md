@@ -176,13 +176,13 @@ uses these figures:
 | By running something, before the project was hosted | #1 to #6 | 6 |
 | By running something, in the first hosted days (25 to 27 Nov 2026) | A, B, D, F | 4 |
 | **Total found by running** | | **10** |
-| By reading or reasoning, not by the failure occurring (kept apart, not counted above) | C, E, G here; the install-step and state-persistence gaps in `SOW.md` criteria 9 and 10 | 5 |
+| By reading or reasoning, not by the failure occurring (kept apart, not counted above) | C, E, G, H, I here; the install-step and state-persistence gaps in `SOW.md` criteria 9 and 10 | 7 |
 
 Part A is a test-suite defect. Parts B and D are defects in
 `pulse_scheduler.py` that a hosted run exposed. Part C is a design flaw
 found by reasoning. Part E is a workflow defect found by reading and
 reproduced locally. Part G is a test-diagnostic defect found by reading
-the helper after a report misstated its own cause. Parts A and F are test-suite defects. Each of A, B, D and F has a permanent regression test (for A, a corrected test).
+the helper after a report misstated its own cause. Part H is a data-presentation defect found by reading the first CI-built dashboard against the code and the stored pull record. Part I is a test-runner defect found by comparing what the runner loaded with the test files on disk. Parts A and F are test-suite defects. Each of A, B, D and F has a permanent regression test (for A, a corrected test).
 
 ### A. The live CI test (test-suite defect)
 
@@ -359,13 +359,72 @@ the helper after a report misstated its own cause. Parts A and F are test-suite 
 - **Not counted in the ten:** the wrong wording was found by reading the
   helper after seeing the report; it did not cause a wrong test result.
 
+### H. Counts read from one page of results were shown as exact (data-presentation defect, found by reading)
+
+- **Found:** 28 Nov 2026, reviewing the first CI-built dashboard (the 16:35Z
+  scheduled pull) against the code and the stored `pull_results.json`.
+- **What was wrong:** the pull reads one page per list with no pagination:
+  100 open issues and PRs, 100 ticket records, and the 30 most recently
+  updated closed PRs. PRs are filtered out after the page is read, so a
+  PR-heavy repository fills the page with fewer than 100 issues. The
+  dashboard presented these counts as exact and said "Nothing is
+  estimated". The stored record shows two repositories where the open-item
+  page was certainly full: GitHub's own open-item total, which includes PRs,
+  was 7,594 for `octocat/Hello-World` and 258 for `psf/requests`, against
+  open-issue counts of 47 and 49 on the page. Those two figures, and the
+  "2 projects with open work and no merges" decision built on them, were
+  floors shown as exact numbers.
+- **Not established:** the true number of open issues on either repository.
+  The GitHub API is not reachable from the build sandbox, so none of this
+  could be re-checked against GitHub. Whether the ticket-activity and
+  merged-PR counts in the 28 Nov pull were capped is also unknown, because
+  that pull did not record it.
+- **Fix:** the pull now records `open_issues_capped`, `tickets_capped` and
+  `prs_merged_capped`. For earlier pulls, open-issue capping is derived from
+  GitHub's open-item total at or above one page. A capped count is shown
+  with a leading **≥** in the table and as "at least" in the written
+  positions and decisions, and the limits panel states the page limit and,
+  where the flags were not recorded, says so. Pagination was not added: the
+  count is marked as a floor, not fetched exactly.
+- **Regression tests:** `tests/test_github_pull.py` `PageLimitFlagTests`
+  (a full page, a partial page, PRs filling the page, the closed-PR window
+  rule), `tests/test_pulse_core.py` `PageLimitTests`, and
+  `tests/test_dashboard_render.py` `PageLimitRenderTests`. Disabling the
+  open-issue fallback and the ticket-page flag together fails 8 of them.
+- **Still open, found in the same reading, not fixed:** a failed issue or
+  ticket read (`_get` returns `None`) is recorded as 0, not as unknown,
+  because the code treats `None` as an empty list. A rate-limited pull
+  could therefore show 0 open issues.
+- **Not counted in the ten:** found by reading, not by a failure occurring.
+
+### I. The test runner left two test modules out of CI (test-runner defect, found by reading, reproduced by comparing counts)
+
+- **Found:** 28 Nov 2026, while adding tests. On the pushed head,
+  `python3 -m unittest discover` ran 161 tests and `run_tests.py` ran 127.
+- **What was wrong:** `run_tests.py` loaded a fixed list of six modules.
+  `tests/test_pulse_health.py` (19 tests then) and
+  `tests/test_dashboard_render.py` (15) were not in it. CI runs
+  `python3 run_tests.py`, so those 34 tests had never run in CI, and the
+  "127" quoted in `TEST_REPORT.md`, `SOW.md`, `README.md` and the status
+  page counted only the six modules. The 27 Nov documentation reconciliation
+  repeated that 127 without comparing it with the suite on disk, so the
+  documents were consistent with each other and wrong about the suite.
+- **Not established:** whether those modules would have failed under CI.
+  They pass when run through discovery in the build sandbox. They have not
+  yet run on a hosted runner.
+- **Fix:** `run_tests.py` now discovers every `tests/test_*.py`.
+  `tests/test_runner_coverage.py` fails if the runner would skip a test
+  file on disk (checked: restoring the fixed list fails both of its tests).
+- **Not counted in the ten:** nothing failed, and no wrong result was
+  produced; tests simply did not run where the project said they did.
+
 ---
 
 ## What this log is, and isn't
 
 Ten real defects across this build and its first hosted days (six
 before hosting, four after), zero of them hypothetical, each closed
-with a fix and a permanent regression test. Five further gaps found by
+with a fix and a permanent regression test. Seven further gaps found by
 reading or reasoning are recorded separately and not counted. This is not evidence
 that the system is now defect-free — `GAP_ANALYSIS.md` names a long list
 of things that have never been exercised at all (concurrency, real

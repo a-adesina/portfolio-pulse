@@ -66,7 +66,9 @@ def load_events(log_path):
 
 
 def load_annotations(path):
-    """{timestamp: note}. A missing or unreadable file means no notes."""
+    """{timestamp: note}. A note is a plain string (shown as a flagged defect
+    note) or {"text": ..., "kind": "info"|"defect"}; "info" notes explain an
+    entry without flagging it. A missing or unreadable file means no notes."""
     if not path or not os.path.exists(path):
         return {}
     try:
@@ -75,7 +77,15 @@ def load_annotations(path):
     except (OSError, json.JSONDecodeError):
         return {}
     notes = data.get("decisions", {}) if isinstance(data, dict) else {}
-    return {k: v for k, v in notes.items() if isinstance(k, str) and isinstance(v, str)}
+    out = {}
+    for k, v in notes.items():
+        if not isinstance(k, str):
+            continue
+        if isinstance(v, str):
+            out[k] = v
+        elif isinstance(v, dict) and isinstance(v.get("text"), str):
+            out[k] = {"text": v["text"], "kind": "info" if v.get("kind") == "info" else "defect"}
+    return out
 
 
 def summarize(events, now, annotations=None, history_limit=8):
@@ -102,13 +112,20 @@ def summarize(events, now, annotations=None, history_limit=8):
     for e in decisions[-history_limit:]:
         reason = e.get("reason")
         trigger = e.get("trigger")
+        note = annotations.get(e.get("ts"))
+        note_kind = None
+        if isinstance(note, dict):
+            note, note_kind = note.get("text"), note.get("kind")
+        elif note is not None:
+            note_kind = "defect"
         history.append({
             "ts": e.get("ts"),
             "reason": reason,
             "label": REASON_LABEL.get(reason, str(reason)),
             "pulled": bool(e.get("should_pull")),
             "trigger": TRIGGER_LABEL.get(trigger, trigger) if trigger else None,
-            "note": annotations.get(e.get("ts")),
+            "note": note,
+            "note_kind": note_kind,
         })
 
     last_decision = history[-1] if history else None

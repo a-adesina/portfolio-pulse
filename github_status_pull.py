@@ -51,6 +51,11 @@ import pulse_log
 STALENESS_THRESHOLD_DAYS = 21  # no commit on default branch past this = stale
 PR_VELOCITY_WINDOW_DAYS = 30   # window for counting merged PRs as recent delivery
 TICKET_ACTIVITY_WINDOW_DAYS = 30  # window for counting issues opened/closed
+# Page sizes the pull reads. None of these reads paginates, so a count is a
+# lower bound whenever the repository holds more than one page. The pull
+# records whether each page came back full; see the *_capped result fields.
+LIST_PAGE_SIZE = 100        # open issues+PRs read, and ticket-activity read
+CLOSED_PR_PAGE_SIZE = 30    # most recently updated closed PRs read
 
 # Retry scope, deliberately narrow: only conditions where retrying can
 # plausibly help. A rate-limit response is NOT in this list on purpose,
@@ -204,21 +209,26 @@ def get_ticket_activity(owner_repo, window_days):
     - `since` filters by updated_at, not created_at, so results are
       fetched as a superset and filtered precisely client-side against
       actual created_at / closed_at.
-    - Single page (100 items), no pagination. Fine at this demo's scale;
-      a genuinely high-traffic repo would need pagination in production."""
+    - Single page (LIST_PAGE_SIZE items), no pagination. If that page comes
+      back full, the counts are lower bounds and `capped` is True. The
+      page holds issues and PRs together before PRs are filtered out, so
+      a PR-heavy repository fills it with fewer than 100 issues.
+    Returns (opened, closed, capped)."""
     from datetime import timedelta
     window_start = datetime.now(timezone.utc) - timedelta(days=window_days)
     window_start_iso = window_start.strftime("%Y-%m-%dT%H:%M:%SZ")
 
     items = _get(
         f"{API_BASE}/repos/{owner_repo}/issues",
-        params={"state": "all", "since": window_start_iso, "per_page": 100},
+        params={"state": "all", "since": window_start_iso, "per_page": LIST_PAGE_SIZE},
     )
-    items = [i for i in (items or []) if "pull_request" not in i]
+    raw = items or []
+    capped = len(raw) >= LIST_PAGE_SIZE
+    items = [i for i in raw if "pull_request" not in i]
 
     opened = sum(1 for i in items if i.get("created_at", "") >= window_start_iso)
     closed = sum(1 for i in items if i.get("closed_at") and i["closed_at"] >= window_start_iso)
-    return opened, closed
+    return opened, closed, capped
 
 
 def pull_repo_status(owner_repo):
@@ -266,25 +276,36 @@ def pull_repo_status(owner_repo):
     # GitHub quirk, same as before: /issues returns PRs too; filter on the
     # pull_request key's presence for a clean open-issue count.
     open_issues_and_prs = _get(
-        f"{API_BASE}/repos/{owner_repo}/issues", params={"state": "open", "per_page": 100}
+        f"{API_BASE}/repos/{owner_repo}/issues", params={"state": "open", "per_page": LIST_PAGE_SIZE}
     )
-    open_issues = [i for i in (open_issues_and_prs or []) if "pull_request" not in i]
+    open_raw = open_issues_and_prs or []
+    open_issues = [i for i in open_raw if "pull_request" not in i]
+    # A full page means there may be more open items than were read.
+    open_issues_capped = len(open_raw) >= LIST_PAGE_SIZE
 
     # /pulls?state=closed returns PRs closed without merging too; only a
     # non-null merged_at means real delivery happened.
     closed_prs = _get(
         f"{API_BASE}/repos/{owner_repo}/pulls",
-        params={"state": "closed", "sort": "updated", "direction": "desc", "per_page": 30},
+        params={"state": "closed", "sort": "updated", "direction": "desc", "per_page": CLOSED_PR_PAGE_SIZE},
     )
     merged_recent = 0
+    prs_merged_capped = False
     if closed_prs:
+        # Sorted by updated time, so the page is cut off from the old end.
+        # It only hides in-window merges if even its oldest item was
+        # still updated inside the window.
+        oldest_age = days_since(closed_prs[-1].get("updated_at"))
+        prs_merged_capped = (len(closed_prs) >= CLOSED_PR_PAGE_SIZE
+                             and oldest_age is not None
+                             and oldest_age <= PR_VELOCITY_WINDOW_DAYS)
         for pr in closed_prs:
             if pr.get("merged_at"):
                 d = days_since(pr["merged_at"])
                 if d is not None and d <= PR_VELOCITY_WINDOW_DAYS:
                     merged_recent += 1
 
-    tickets_opened, tickets_closed = get_ticket_activity(owner_repo, TICKET_ACTIVITY_WINDOW_DAYS)
+    tickets_opened, tickets_closed, tickets_capped = get_ticket_activity(owner_repo, TICKET_ACTIVITY_WINDOW_DAYS)
 
     pulse_log.log_event(
         _CURRENT_RUN_ID, "repo_pull_succeeded", repo=owner_repo,
@@ -303,6 +324,9 @@ def pull_repo_status(owner_repo):
         "tickets_opened_recent": tickets_opened,
         "tickets_closed_recent": tickets_closed,
         "prs_merged_last_30d": merged_recent,
+        "open_issues_capped": open_issues_capped,
+        "tickets_capped": tickets_capped,
+        "prs_merged_capped": prs_merged_capped,
         "open_issues_total_field_includes_prs": repo.get("open_issues_count"),
     }
 

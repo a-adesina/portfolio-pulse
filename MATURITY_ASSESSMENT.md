@@ -38,14 +38,14 @@ scheduler, `pulse_scheduler.py`) is added where it belongs: it makes the
 same "never observed running in a hosted repo" boundary every prior
 unattended-run claim in this project has had from the start.
 
-**Third revision note (the first hosted days, 25 to 27 Nov 2026):** the
+**Third revision note (the first hosted days, 25 to 28 Nov 2026):** the
 project has now been published to a public GitHub repository and its
 scheduled job has run on real ticks, so several statements below that said
 "never observed running in a hosted repo" were no longer true and have
 been rewritten, not appended to. What changed is stated precisely: it has
-**run in a hosted repo for just over two days**, which is not the
+**run in a hosted repo for just over three days**, which is not the
 same as "has run unattended for a real stretch of time". The hosted days
-also found four real defects (counted in `INCIDENT_LOG.md`), including two
+also found four real defects by running, and a review of the first CI-built dashboard found two more by reading (all counted in `INCIDENT_LOG.md`), including two
 cases of the scheduler deciding wrongly, which this document treats as
 evidence in favour of the verification discipline and against any claim
 that the scheduler was right the first time. Nothing here moves a tier.
@@ -166,11 +166,11 @@ component instead of a single checkbox.**
 
 | Component | State |
 |---|---|
-| Runs unattended | **Mechanism built and observed running in a hosted repo for just over two days; not yet for a real stretch of time.** `pulse_scheduler.py` decides each tick whether to pull: a 24h baseline, an earlier pull only when a tracked repo's newest commit SHA has changed, never more than 3 pulls per rolling 24h. The `unattended-pull` job calls it on a `schedule:` trigger and commits `pulse_run_log.jsonl`/`etag_cache.json` back so the cap and baseline survive between ticks. Observed (25 to 27 Nov 2026): five of five repos pulled live; state surviving between separate runs; a manual run correctly deciding `baseline_due` at 27.4h; three quiet ticks with no false changes; a scheduled run executing and recording `"trigger": "schedule"` (27 Nov 17:48Z). Observed going wrong: two false early pulls (25 and 26 Nov), fixed, see `INCIDENT_LOG.md` B and D. Not yet observed: a scheduled tick performing the baseline pull; a real commit causing an early pull (unit-tested only). Scheduled ticks have not landed on the cron slots and the reason is not established. |
+| Runs unattended | **Mechanism built and observed running in a hosted repo for just over three days; not yet for a real stretch of time.** `pulse_scheduler.py` decides each tick whether to pull: a 24h baseline, an earlier pull only when a tracked repo's newest commit SHA has changed, never more than 3 pulls per rolling 24h. The `unattended-pull` job calls it on a `schedule:` trigger and commits `pulse_run_log.jsonl`/`etag_cache.json` back so the cap and baseline survive between ticks. Observed (25 to 28 Nov 2026): five of five repos pulled live; state surviving between separate runs; a manual run correctly deciding `baseline_due` at 27.4h; four quiet ticks with no false changes; scheduled runs recording `"trigger": "schedule"` (27 Nov 17:48Z, 28 Nov 06:02Z and 16:35Z), the last of which performed the baseline pull (`baseline_due` at 29.8h, five of five repos) and produced the CI-built dashboard. Observed going wrong: two false early pulls (25 and 26 Nov), fixed, see `INCIDENT_LOG.md` B and D. Not yet observed: a real commit causing an early pull (unit-tested only). Scheduled ticks have not landed on the cron slots and the reason is not established. |
 | Has users | Not met, and not fabricated as met. Zero real users; `SOW.md` §5 names production-scale deployment as explicitly out of scope. |
 | Evals | Two distinct eval layers now exist, both tested, neither yet run against a live model. `tests/test_agent_eval.py` evaluates the agent *scaffolding* mechanically (see Tier 4) — the loop doesn't crash or truncate data. `grounding_eval.py` (Phase 9) is the complementary live-grounding check: for a real agent answer, extract every number/status claim and diff it against the real tool output from that same run, fail on mismatch. Its extraction/comparison logic is tested (`tests/test_grounding_eval.py`); its model-facing half has never run, same stated limit as `agent_client.py` itself — no `ANTHROPIC_API_KEY` has been available at build time. |
 | Monitoring | Logging and alerting both exist and are tested; neither has fired for a real condition in real operation. `pulse_log.py` produces structured, queryable run/repo events. `pulse_alert.py` (Phase 9) reads that log and fires a real webhook POST (or states plainly what it would have sent, with none configured) on three named conditions — a crashed run, a total pull failure, a repeated-failure pattern — tested against hand-built log histories (`tests/test_pulse_alert.py`). What's missing isn't the mechanism, it's a real alert actually firing during real unattended operation; nothing in this build environment has produced that condition for real yet. |
-| Incident log | **Not met as a whole, but no longer empty.** `INCIDENT_LOG.md` remains the defect history: ten found by running (six at build time, four in the first hosted days) and five found by reading or reasoning, counted separately. `OPERATIONAL_INCIDENTS.md` now holds two entries from the hosted days (the two false early pulls), each tied to a timestamped decision in the run log. Both were found by the owner reading the decision log, not by monitoring or a user, and no alert fired for either, so this is a builder's log of operation, not yet the incident log this tier describes. |
+| Incident log | **Not met as a whole, but no longer empty.** `INCIDENT_LOG.md` remains the defect history: ten found by running (six at build time, four in the first hosted days) and seven found by reading or reasoning, counted separately. `OPERATIONAL_INCIDENTS.md` now holds two entries from the hosted days (the two false early pulls), each tied to a timestamped decision in the run log. Both were found by the owner reading the decision log, not by monitoring or a user, and no alert fired for either, so this is a builder's log of operation, not yet the incident log this tier describes. |
 
 **Honest summary for this tier:** don't claim "production" or "has
 users." Do claim, specifically, "four of this tier's five components —
@@ -178,7 +178,7 @@ an unattended-run scheduler, two distinct eval layers, alerting on top
 of structured logs, and a real operational-incident template — are
 built and tested against a project that has deliberately never faked
 the fifth (real users). The first of the four, the unattended scheduler,
-has now run in a hosted repo for just over two days, including two
+has now run in a hosted repo for just over three days, including two
 decisions it got wrong; the other three have not yet fired for real.
 What is left is time and real conditions, not more code to write."
 
@@ -245,9 +245,9 @@ happened" is exactly the error this whole document exists to avoid:
    obeying its own cap and baseline, across failures and successes,
    over a real stretch of time (weeks, not one run) with no one
    intervening. That history can only be earned by letting it run, not
-   written in advance. **Update, 27 Nov 2026:** a run history now exists
-   and is just over two days long. It includes scheduled runs, a
-   manual run, three quiet ticks and two wrong decisions that the owner
+   written in advance. **Update, 28 Nov 2026:** a run history now exists
+   and is just over three days long. It includes scheduled runs, a
+   manual run, four quiet ticks, a scheduled baseline pull and two wrong decisions that the owner
    caught by reading the log, not an alert. This item has moved from
    "built and tested, waiting on real time" to "running, early, with its
    first two defects found and fixed"; it is not "done."
@@ -390,7 +390,7 @@ with its own cap/baseline logic, two distinct eval layers (scaffolding
 and live-grounding), alerting on top of structured logs, and an
 operational-incident template — and the fifth, real users, is correctly
 left unbuilt, not simulated. The scheduler has run in a hosted repo for
-just over two days, including two wrong decisions the owner caught
+just over three days, including two wrong decisions the owner caught
 and fixed; the alerting, the live eval and a live model have not fired
 for real. Time, not more code, is what this project needs to prove the
 rest. Tier 6 isn't applicable to a solo build.

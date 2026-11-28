@@ -151,11 +151,25 @@ checking the real timestamps client-side.
 the issues endpoint returns pull requests too; anything carrying a
 `pull_request` key is excluded before counting.
 
-**A named, real limitation, not silently handled:** this reads a single
-page, 100 items. Fine at this demo's scale, five repos with normal issue
-volume. A genuinely high-traffic repo in a real deployment would need
-pagination; that's not implemented here, and pretending otherwise would
-be the same kind of unstated gap the original `pushed_at` bug was.
+**A named, real limitation, not silently handled:** every list the pull
+reads is a single page with no pagination: 100 open issues and PRs, 100
+ticket records, and the 30 most recently updated closed PRs. Pull requests
+share the issues endpoint and are filtered out after the page is read, so a
+PR-heavy repository fills the page with fewer than 100 issues. The first
+version of this section said the page was fine at this demo's scale; the
+stored data from the first CI-built dashboard showed it was not: GitHub
+reported 7,594 and 258 open items for two of the five repositories, far
+more than one page, so the open-issue counts shown for them (47 and 49)
+were floors presented as exact figures (`INCIDENT_LOG.md` addendum H).
+The pull now records whether each page came back full. A count read from
+a full page is shown with a leading **≥** on the dashboard and described as
+"at least" in the written positions and decisions. Pagination itself is
+still not implemented, so the true figure for such a repository is not
+known, only that it is at least the one shown. For open issues, pulls made
+before the flag existed are marked from GitHub's own open-item total
+(a total at or above one page proves the page was full). For ticket
+activity and merged PRs there is no such fallback: for those pulls the
+page says the flag was not recorded and shows the figures unmarked.
 
 **Why 5 for the watch threshold:** net backlog growth (opened minus
 closed) of 5 or more in one 30-day window is treated as worth a second

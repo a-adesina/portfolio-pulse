@@ -123,5 +123,71 @@ class RenderTests(unittest.TestCase):
 
 import unittest.mock  # noqa: E402
 
+class PageLimitRenderTests(unittest.TestCase):
+    def test_capped_open_issues_are_marked_with_a_floor_sign(self):
+        out = _render([_gh("big/big", open_issues=47, open_issues_total_field_includes_prs=7594)])
+        self.assertIn("≥47", out)
+
+    def test_exact_open_issues_are_not_marked(self):
+        out = _render([_gh("small/small", open_issues=5, open_issues_total_field_includes_prs=56)])
+        self.assertNotIn("≥5<", out)
+
+    def test_capped_tickets_and_prs_are_marked_when_the_pull_recorded_it(self):
+        out = _render([_gh("big/big", tickets_opened_recent=48, tickets_closed_recent=14,
+                           tickets_capped=True, prs_merged_capped=True, prs_merged_last_30d=30)])
+        self.assertIn("≥48↑ / ≥14↓", out)
+        self.assertIn("≥30<", out)
+
+    def test_limits_panel_names_the_repos_shown_as_lower_bounds(self):
+        out = _render([_gh("big/big", open_issues=47, open_issues_total_field_includes_prs=7594)])
+        self.assertIn("Shown with ≥ this cycle", out)
+        self.assertIn("open issues for big/big", out)
+
+    def test_limits_panel_always_states_the_page_limit(self):
+        out = _render([_gh("a/a")])
+        self.assertIn("one page of results", out)
+        self.assertIn("lower bounds", out)
+
+    def test_unrecorded_flags_are_disclosed_not_assumed_clean(self):
+        out = _render([_gh("a/a")])
+        self.assertIn("was not recorded for this pull", out)
+
+    def test_recorded_flags_remove_the_unrecorded_disclosure(self):
+        out = _render([_gh("a/a", tickets_capped=False, prs_merged_capped=False)])
+        self.assertNotIn("was not recorded for this pull", out)
+        self.assertNotIn("Shown with ≥ this cycle", out)
+
+
+class RunRecordRenderTests(unittest.TestCase):
+    def _events(self, trigger=None):
+        e = {"ts": "2026-11-27T10:49:22Z", "event": "scheduler_decision", "reason": "baseline_due", "should_pull": True}
+        if trigger:
+            e["trigger"] = trigger
+        return [e, {"ts": "2026-11-27T10:49:22Z", "event": "run_started"}]
+
+    def test_pull_count_is_labelled_as_including_the_latest_pull(self):
+        out = _render([_gh("a/a")], events=self._events())
+        self.assertIn("counted including the latest pull", out)
+
+    def test_untriggered_entries_get_an_explanatory_note(self):
+        out = _render([_gh("a/a")], events=self._events())
+        self.assertIn("Entries without a trigger label were recorded before", out)
+
+    def test_no_trigger_note_when_every_entry_has_one(self):
+        out = _render([_gh("a/a")], events=self._events(trigger="schedule"))
+        self.assertNotIn("Entries without a trigger label", out)
+
+    def test_info_annotation_is_shown_but_not_flagged(self):
+        ann = {"2026-11-27T10:49:22Z": {"text": "Started manually by the owner.", "kind": "info"}}
+        out = _render([_gh("a/a")], events=self._events(), annotations=ann)
+        self.assertIn("Started manually by the owner.", out)
+        self.assertNotIn('class="chip chip-flag"', out)
+
+    def test_defect_annotation_is_flagged(self):
+        ann = {"2026-11-27T10:49:22Z": "Early pull caused by a defect."}
+        out = _render([_gh("a/a")], events=self._events(), annotations=ann)
+        self.assertIn('class="chip chip-flag"', out)
+
+
 if __name__ == "__main__":
     unittest.main()

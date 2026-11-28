@@ -500,5 +500,99 @@ class LiveIntegrationTests(unittest.TestCase):
         self.assertGreater(result["days_since_last_commit"], gsp.STALENESS_THRESHOLD_DAYS)
 
 
+class PageLimitFlagTests(unittest.TestCase):
+    """Every list the pull reads is a single page. When a page comes back
+    full, the count read from it is a lower bound, and the pull must record
+    that. These reproduce full and partial pages without the network."""
+
+    @staticmethod
+    def _iso(days_ago=0):
+        from datetime import datetime, timezone, timedelta
+        return (datetime.now(timezone.utc) - timedelta(days=days_ago)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def _issue(self, is_pr=False, days_ago=1, closed=False):
+        d = {"created_at": self._iso(days_ago), "closed_at": self._iso(days_ago) if closed else None}
+        if is_pr:
+            d["pull_request"] = {}
+        return d
+
+    def test_full_ticket_page_is_flagged_capped(self):
+        page = [self._issue() for _ in range(gsp.LIST_PAGE_SIZE)]
+        with patch.object(gsp, "_get", return_value=page):
+            opened, closed, capped = gsp.get_ticket_activity("a/b", 30)
+        self.assertTrue(capped)
+        self.assertEqual(opened, gsp.LIST_PAGE_SIZE)
+
+    def test_partial_ticket_page_is_not_flagged(self):
+        page = [self._issue() for _ in range(gsp.LIST_PAGE_SIZE - 1)]
+        with patch.object(gsp, "_get", return_value=page):
+            self.assertFalse(gsp.get_ticket_activity("a/b", 30)[2])
+
+    def test_prs_fill_the_page_but_are_not_counted_as_tickets(self):
+        # 60 PRs and 40 issues make a full page of 100: capped, and only the
+        # 40 issues are counted. This is the shape that understates a
+        # PR-heavy repository.
+        page = [self._issue(is_pr=True) for _ in range(60)] + [self._issue() for _ in range(40)]
+        with patch.object(gsp, "_get", return_value=page):
+            opened, closed, capped = gsp.get_ticket_activity("a/b", 30)
+        self.assertEqual((opened, capped), (40, True))
+
+    def test_failed_ticket_read_is_not_flagged_capped(self):
+        with patch.object(gsp, "_get", return_value=None):
+            self.assertEqual(gsp.get_ticket_activity("a/b", 30), (0, 0, False))
+
+    def _pull(self, open_page, closed_prs):
+        def fake_get(url, params=None):
+            if url.endswith("/repos/a/b"):
+                return {"default_branch": "main", "open_issues_count": len(open_page)}
+            if url.endswith("/issues") and (params or {}).get("state") == "open":
+                return open_page
+            if url.endswith("/issues"):
+                return []
+            if url.endswith("/pulls"):
+                return closed_prs
+            return None
+        with patch.object(gsp, "_get", side_effect=fake_get), \
+             patch.object(gsp, "get_default_branch_last_commit", return_value=("sha1", self._iso(2))), \
+             patch.object(gsp, "get_ci_status", return_value="success"):
+            return gsp.pull_repo_status("a/b")
+
+    def test_full_open_page_flags_open_issues_and_counts_only_issues(self):
+        page = [{"pull_request": {}} for _ in range(53)] + [{} for _ in range(47)]
+        r = self._pull(page, [])
+        self.assertTrue(r["open_issues_capped"])
+        self.assertEqual(r["open_issues"], 47)
+
+    def test_partial_open_page_is_exact(self):
+        r = self._pull([{} for _ in range(12)], [])
+        self.assertFalse(r["open_issues_capped"])
+        self.assertEqual(r["open_issues"], 12)
+
+    def _pr(self, merged_days_ago, updated_days_ago):
+        return {"merged_at": self._iso(merged_days_ago), "updated_at": self._iso(updated_days_ago)}
+
+    def test_closed_pr_page_full_and_still_inside_the_window_is_flagged(self):
+        prs = [self._pr(1, 1) for _ in range(gsp.CLOSED_PR_PAGE_SIZE)]
+        r = self._pull([], prs)
+        self.assertTrue(r["prs_merged_capped"])
+        self.assertEqual(r["prs_merged_last_30d"], gsp.CLOSED_PR_PAGE_SIZE)
+
+    def test_closed_pr_page_full_but_reaching_past_the_window_is_exact(self):
+        # The oldest item on the page was last updated 90 days ago, so the
+        # whole window is covered even though the page is full.
+        prs = [self._pr(1, 1) for _ in range(gsp.CLOSED_PR_PAGE_SIZE - 1)] + [self._pr(90, 90)]
+        r = self._pull([], prs)
+        self.assertFalse(r["prs_merged_capped"])
+
+    def test_closed_pr_page_not_full_is_exact(self):
+        r = self._pull([], [self._pr(1, 1) for _ in range(5)])
+        self.assertFalse(r["prs_merged_capped"])
+
+    def test_result_carries_all_three_flags(self):
+        r = self._pull([], [])
+        for key in ("open_issues_capped", "tickets_capped", "prs_merged_capped"):
+            self.assertIn(key, r)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
