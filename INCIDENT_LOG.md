@@ -410,8 +410,9 @@ the helper after a report misstated its own cause. Part H is a data-presentation
   repeated that 127 without comparing it with the suite on disk, so the
   documents were consistent with each other and wrong about the suite.
 - **Not established:** whether those modules would have failed under CI.
-  They pass when run through discovery in the build sandbox. They have not
-  yet run on a hosted runner.
+  They passed through discovery in the build sandbox. After the fix they ran
+  in a hosted job on 28 Nov and passed (207 run, none skipped, in the one job
+  log seen; the other two Python versions were reported green).
 - **Fix:** `run_tests.py` now discovers every `tests/test_*.py`.
   `tests/test_runner_coverage.py` fails if the runner would skip a test
   file on disk (checked: restoring the fixed list fails both of its tests).

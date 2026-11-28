@@ -263,10 +263,12 @@ API failure could previously make a genuinely dead project silently
 report as active, and the live test suite itself had a quota-check race
 condition. Both fixed, both now regression-tested. That was 45 tests at
 the time. The suite is now 207: 205 pass and 2 live-network tests skip in
-the build sandbox, 0 fail (`TEST_REPORT.md`). The hosted runs so far ran
+the build sandbox, 0 fail (`TEST_REPORT.md`). The hosted runs before 28 Nov ran
 127 of them: the runner then loaded a fixed list of modules that left two
 out, so CI had not run the health and dashboard tests (`INCIDENT_LOG.md`
-addendum I). It now discovers every test file.
+addendum I). It now discovers every test file, and on 28 Nov a hosted job
+ran all 207 with none skipped (one job's log seen; all three Python versions
+were reported green).
 
 **CI:** `.github/workflows/tests.yml` runs the suite on every push and
 PR across Python 3.10-3.12, using the Actions-provided token so the live
@@ -341,11 +343,11 @@ what triggered the run (`schedule`, `workflow_dispatch`, `local`).
 
 | Observed in the hosted repository | Not yet observed |
 |---|---|
-| Tests green on Python 3.10, 3.11, 3.12 (the 127 tests the runner then loaded) | A real commit causing an early pull (unit-tested only) |
+| Tests green on Python 3.10, 3.11, 3.12; the full 207 ran in a hosted job with none skipped (28 Nov, one job's log seen) | A real commit causing an early pull (unit-tested only) |
 | 5 of 5 tracked repos pulled live; state persisting between separate runs | `pulse_alert.py` firing, or a webhook delivering |
 | A manual run deciding `baseline_due` correctly after 27.4h | A live model running `agent_client.py` |
 | Four quiet ticks under the SHA check, no false changes | Whether ticket and merged-PR counts hit the page limit in the 28 Nov pull (not recorded) |
-| A scheduled tick performing the baseline pull (28 Nov 16:35Z, `baseline_due` at 29.8h, `"trigger": "schedule"`, 5 of 5 repos) | The full 207-test suite on a hosted runner |
+| A scheduled tick performing the baseline pull (28 Nov 16:35Z, `baseline_due` at 29.8h, `"trigger": "schedule"`, 5 of 5 repos) | (none further) |
 | The CI-built dashboard from that pull, matching a regeneration from the committed data | Weeks of unattended running |
 
 An independent git-based check matched all five last-commit dates on that

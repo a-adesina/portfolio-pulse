@@ -401,8 +401,7 @@ that should not have happened (`OPERATIONAL_INCIDENTS.md`).
 **Still unobserved:** a real commit causing an early pull (unit-tested
 only); `pulse_alert.py` firing or a webhook delivering; a live model; and,
 for the 28 Nov pull, whether ticket and merged-PR counts reached the page
-limit (the pull did not record it). The full 207-test suite has not yet run
-on a hosted runner. Scheduled ticks have not landed on the cron slots: on
+limit (the pull did not record it). Scheduled ticks have not landed on the cron slots: on
 28 Nov they were at 06:02Z and 16:35Z, with none recorded at the 08:00Z
 slot, and the reason is not established.
 
@@ -423,7 +422,8 @@ not known. I: `run_tests.py` loaded a fixed list of modules, which left the
 health and dashboard tests (34 then) out of CI; the 127 quoted in the
 documents counted only the runner's list, and the suite on disk was 161.
 Fixed by discovery plus a test that compares the runner with the files on
-disk. The review also corrected presentation: decision text now agrees with
+disk. After the fix a hosted job ran all 207 tests with none skipped
+(28 Nov; one job's log seen, the other two Python versions reported green). The review also corrected presentation: decision text now agrees with
 the number of projects named, the run record's pull count says it includes
 the latest pull, and the manual run of 27 Nov 10:49Z carries a note.
 
