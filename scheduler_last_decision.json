@@ -1,12 +1,10 @@
 {
-  "should_pull": false,
-  "reason": "not_due",
-  "checked_at": "2026-11-29T05:19:29Z",
-  "pulls_in_last_24h": 1,
+  "should_pull": true,
+  "reason": "baseline_due",
+  "checked_at": "2026-11-29T16:42:03Z",
+  "pulls_in_last_24h": 0,
   "cap": 3,
   "last_pull_at": "2026-11-28T16:35:44Z",
-  "changed_repos": [],
-  "unknown_repos": [],
-  "reason_detail": "only 12.7h since the last pull (< 24h baseline) and no change detected (or no repos were given to check).",
+  "reason_detail": "24.1h since the last pull, >= the 24h baseline.",
   "trigger": "schedule"
 }
