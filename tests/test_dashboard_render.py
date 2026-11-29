@@ -189,5 +189,24 @@ class RunRecordRenderTests(unittest.TestCase):
         self.assertIn('class="chip chip-flag"', out)
 
 
+class CappedConclusionRenderTests(unittest.TestCase):
+    def test_capped_tickets_do_not_produce_a_growth_claim_on_the_page(self):
+        out = _render([_gh("a/a", tickets_opened_recent=60, tickets_closed_recent=1, tickets_capped=True,
+                           prs_merged_capped=False)])
+        self.assertNotIn("backlog grew", out)
+        self.assertNotIn("backlog is growing", out)
+        self.assertNotIn("with a growing backlog", out)
+        self.assertIn("could not be determined", out)
+
+    def test_conclusion_left_open_is_shown_as_a_decision_card(self):
+        out = _render([_gh("a/a", tickets_capped=True, prs_merged_capped=False)])
+        self.assertIn("1 project with a conclusion left open", out)
+        self.assertIn("The figures shown are minimums.", out)
+
+    def test_no_such_card_when_nothing_is_capped(self):
+        out = _render([_gh("a/a", tickets_capped=False, prs_merged_capped=False)])
+        self.assertNotIn("conclusion left open", out)
+
+
 if __name__ == "__main__":
     unittest.main()

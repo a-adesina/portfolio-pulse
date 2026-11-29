@@ -182,7 +182,7 @@ Part A is a test-suite defect. Parts B and D are defects in
 `pulse_scheduler.py` that a hosted run exposed. Part C is a design flaw
 found by reasoning. Part E is a workflow defect found by reading and
 reproduced locally. Part G is a test-diagnostic defect found by reading
-the helper after a report misstated its own cause. Part H is a data-presentation defect found by reading the first CI-built dashboard against the code and the stored pull record. Part I is a test-runner defect found by comparing what the runner loaded with the test files on disk. Parts A and F are test-suite defects. Each of A, B, D and F has a permanent regression test (for A, a corrected test).
+the helper after a report misstated its own cause. Part H is a data-presentation defect found by reading the first CI-built dashboard against the code and the stored pull record, and found incomplete after the first fix when the second CI-built dashboard was read. Part I is a test-runner defect found by comparing what the runner loaded with the test files on disk. Parts A and F are test-suite defects. Each of A, B, D and F has a permanent regression test (for A, a corrected test).
 
 ### A. The live CI test (test-suite defect)
 
@@ -391,6 +391,33 @@ the helper after a report misstated its own cause. Part H is a data-presentation
   rule), `tests/test_pulse_core.py` `PageLimitTests`, and
   `tests/test_dashboard_render.py` `PageLimitRenderTests`. Disabling the
   open-issue fallback and the ticket-page flag together fails 8 of them.
+- **Follow-up, 29 Nov 2026 (the first fix was incomplete).** The 16:42Z
+  scheduled pull was the first to record the flags, and they showed the
+  limit reached for four of the five repositories (Hello-World: open
+  issues, tickets and merged PRs; fastapi: tickets and merged PRs;
+  gitignore: merged PRs; requests: open issues; flask: none). Reading that
+  CI-built page showed the first fix had marked the figures but left the
+  conclusions drawn from them. A difference of two lower bounds can have
+  either sign, yet the page said "ticket backlog grew" for Hello-World,
+  "ticket backlog is growing portfolio-wide, 78 opened against 35 closed"
+  summed capped counts, and Hello-World was listed under "no merges" on a
+  zero read from a full page of closed PRs ("at least 0 PRs merged"). The
+  markdown status report built in the same run also printed the ticket
+  counts unmarked. The 28 Nov counts for fastapi and gitignore cannot be
+  assumed exact either, because that pull did not record the flags.
+  My regression tests for the first fix checked that marks appeared, not
+  that conclusions were withheld; that was the gap.
+- **Second fix:** when ticket counts are capped there is no ticket net and
+  no growth claim, in the position text, the decisions or the risk tier. A
+  zero from a full closed-PR page is not "no merges". The portfolio
+  headline sums only the projects with complete ticket counts and names the
+  ones left out. A "conclusion left open" decision card says what was not
+  determined and why. The markdown report marks capped counts with **≥**.
+  `CappedConclusionTests`, `CappedConclusionRenderTests` and
+  `tests/test_report_render.py` cover it; five separate mutations of these
+  rules are each caught by at least one test.
+- **Classification:** one defect fixed in two passes (counts that are lower
+  bounds treated as exact), so the count stays one, not two.
 - **Still open, found in the same reading, not fixed:** a failed issue or
   ticket read (`_get` returns `None`) is recorded as 0, not as unknown,
   because the code treats `None` as an empty list. A rate-limited pull

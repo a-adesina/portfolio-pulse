@@ -171,6 +171,18 @@ before the flag existed are marked from GitHub's own open-item total
 activity and merged PRs there is no such fallback: for those pulls the
 page says the flag was not recorded and shows the figures unmarked.
 
+**What is not concluded from a lower bound.** A count marked ≥ can be added
+to nothing and subtracted from nothing. When a repository's ticket counts
+hit the page limit, opened and closed are both floors, so their difference
+could have either sign: no net is computed, the position says the ticket
+flow could not be determined, the risk tier ignores it, and the repository
+is left out of the portfolio ticket total, which names who was left out. A
+zero merged-PR count read from a full closed-PR page is not "no merges",
+because merges may sit beyond the page, so it does not put a repository
+under "open work and no merges". Each conclusion left open is listed on the
+page under "a conclusion left open". A lower bound that still clears a
+threshold (49 open issues against a threshold of 25) is used as it stands.
+
 **Why 5 for the watch threshold:** net backlog growth (opened minus
 closed) of 5 or more in one 30-day window is treated as worth a second
 look. Like every other threshold here, this is a placeholder tuned for a

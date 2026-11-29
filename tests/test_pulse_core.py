@@ -385,7 +385,10 @@ class PageLimitTests(unittest.TestCase):
                        tickets_capped=True, open_issues_total_field_includes_prs=7594))[0]
         text = pulse_core.interpret_row(r)
         self.assertIn("at least 47 open in total", text)
-        self.assertIn("at least 48 opened against at least 14 closed", text)
+        # Both ticket counts are floors, so no growth claim is made from them.
+        self.assertIn("could not be determined", text)
+        self.assertIn("at least 48 opened and at least 14 closed were read", text)
+        self.assertNotIn("grew", text)
 
 
 class DecisionWordingTests(unittest.TestCase):
@@ -425,6 +428,131 @@ class DecisionWordingTests(unittest.TestCase):
         d = self._decision([dict(repo="a/a", open_issues=30, prs_merged=0),
                             dict(repo="b/b", open_issues=40, prs_merged=0)], "no merges")
         self.assertIn("for these", d)
+
+
+class CappedConclusionTests(unittest.TestCase):
+    """A count read from a full page is a floor. A difference of two floors,
+    or a zero read from a full page, supports no conclusion, so none is drawn."""
+
+    def _titles(self, *specs):
+        return [i["title"] for i in pulse_core.derive_decisions(_rows(*specs))]
+
+    def test_capped_tickets_have_no_net(self):
+        r = _rows(dict(repo="a/a", tickets_opened=50, tickets_closed=3, tickets_capped=True))[0]
+        self.assertIsNone(r["ticket_net"])
+
+    def test_uncapped_and_unknown_tickets_still_have_a_net(self):
+        r = _rows(dict(repo="a/a", tickets_opened=50, tickets_closed=3, tickets_capped=False))[0]
+        self.assertEqual(r["ticket_net"], 47)
+        r = _rows(dict(repo="b/b", tickets_opened=50, tickets_closed=3))[0]
+        self.assertEqual(r["ticket_net"], 47)
+
+    def test_capped_tickets_do_not_raise_the_risk_tier(self):
+        r = _rows(dict(repo="a/a", tickets_opened=50, tickets_closed=0, tickets_capped=True))[0]
+        self.assertEqual(r["risk_tier"], "clear")
+
+    def test_capped_tickets_are_never_called_growing_in_the_position(self):
+        text = _rows(dict(repo="a/a", tickets_opened=50, tickets_closed=0, tickets_capped=True))[0]["interpretation"]
+        self.assertNotIn("grew", text)
+        self.assertNotIn("shrank", text)
+        self.assertNotIn("balanced", text)
+        self.assertIn("could not be determined", text)
+
+    def test_capped_tickets_are_never_a_growing_backlog_decision(self):
+        titles = self._titles(dict(repo="a/a", tickets_opened=50, tickets_closed=0, tickets_capped=True))
+        self.assertFalse([t for t in titles if "growing backlog" in t])
+
+    def test_exact_tickets_are_still_a_growing_backlog_decision(self):
+        titles = self._titles(dict(repo="a/a", tickets_opened=50, tickets_closed=0, tickets_capped=False))
+        self.assertTrue([t for t in titles if "growing backlog" in t])
+
+    def test_capped_zero_merges_is_not_a_no_merges_decision(self):
+        titles = self._titles(dict(repo="a/a", open_issues=40, prs_merged=0, prs_merged_capped=True))
+        self.assertFalse([t for t in titles if "no merges" in t])
+
+    def test_uncapped_zero_merges_still_is(self):
+        titles = self._titles(dict(repo="a/a", open_issues=40, prs_merged=0, prs_merged_capped=False))
+        self.assertTrue([t for t in titles if "no merges" in t])
+
+    def test_a_conclusion_left_open_is_stated_not_silently_dropped(self):
+        items = pulse_core.derive_decisions(_rows(
+            dict(repo="a/a", open_issues=40, prs_merged=0, prs_merged_capped=True, tickets_capped=True)))
+        left = [i for i in items if "left open" in i["title"]][0]
+        self.assertEqual(left["severity"], "unknown")
+        self.assertIn("ticket flow and whether any PRs are merging", left["evidence"][0])
+        self.assertIn("minimums", left["caveat"])
+
+    def test_nothing_left_open_when_nothing_is_capped(self):
+        self.assertFalse([t for t in self._titles(dict(repo="a/a", tickets_capped=False, prs_merged_capped=False))
+                          if "left open" in t])
+
+    def test_capped_merges_above_zero_leave_nothing_open(self):
+        # At least 8 merged is still true, so "shipping" stands.
+        self.assertFalse([t for t in self._titles(dict(repo="a/a", prs_merged=8, prs_merged_capped=True))
+                          if "left open" in t])
+
+    def test_left_open_item_wording_is_singular_for_one_project(self):
+        items = pulse_core.derive_decisions(_rows(dict(repo="a/a", tickets_capped=True)))
+        left = [i for i in items if "left open" in i["title"]][0]
+        self.assertTrue(left["title"].startswith("1 project with"))
+        self.assertIn("matter for it", left["decision"])
+
+    def test_portfolio_headline_leaves_capped_projects_out_of_the_totals(self):
+        rows = _rows(dict(repo="a/a", tickets_opened=500, tickets_closed=1, tickets_capped=True),
+                     dict(repo="b/b", tickets_opened=10, tickets_closed=2, tickets_capped=False))
+        text = pulse_core.interpret_portfolio(rows)
+        self.assertIn("growing across the 1 project with complete ticket counts, 10 opened against 2 closed", text)
+        self.assertIn("1 project is left out because its ticket counts reached the page limit: a/a", text)
+        self.assertNotIn("500", text)
+        self.assertNotIn("510", text)
+
+    def test_portfolio_headline_when_every_project_is_capped(self):
+        rows = _rows(dict(repo="a/a", tickets_capped=True), dict(repo="b/b", tickets_capped=True))
+        text = pulse_core.interpret_portfolio(rows)
+        self.assertIn("could not be determined", text)
+        self.assertNotIn("growing", text)
+
+    def test_portfolio_headline_is_unchanged_when_nothing_is_capped(self):
+        rows = _rows(dict(repo="a/a", tickets_opened=10, tickets_closed=2, tickets_capped=False),
+                     dict(repo="b/b", tickets_opened=5, tickets_closed=5))
+        text = pulse_core.interpret_portfolio(rows)
+        self.assertIn("growing portfolio-wide, 15 opened against 7 closed", text)
+        self.assertNotIn("left out", text)
+
+    def test_the_29_nov_record_draws_no_conclusion_from_a_floor(self):
+        """The first pull that recorded the page-limit flags (29 Nov 2026,
+        16:42Z). The previous page said 'ticket backlog is growing
+        portfolio-wide, 78 opened against 35 closed' and listed Hello-World
+        under 'no merges'. Both rested on floors."""
+        rows = _rows(
+            dict(repo="github/gitignore", open_issues=0, tickets_opened=0, tickets_closed=0, prs_merged=19,
+                 open_issues_capped=False, tickets_capped=False, prs_merged_capped=True,
+                 open_issues_total_field_includes_prs=16),
+            dict(repo="octocat/Hello-World", stale=True, days_since_commit=5380, open_issues=45,
+                 tickets_opened=45, tickets_closed=14, prs_merged=0,
+                 open_issues_capped=True, tickets_capped=True, prs_merged_capped=True,
+                 open_issues_total_field_includes_prs=7597),
+            dict(repo="pallets/flask", stale=True, days_since_commit=30, open_issues=1, tickets_opened=12,
+                 tickets_closed=12, prs_merged=1, open_issues_capped=False, tickets_capped=False,
+                 prs_merged_capped=False, open_issues_total_field_includes_prs=4),
+            dict(repo="psf/requests", stale=True, days_since_commit=33, open_issues=49, tickets_opened=13,
+                 tickets_closed=1, prs_merged=0, open_issues_capped=True, tickets_capped=False,
+                 prs_merged_capped=False, open_issues_total_field_includes_prs=258),
+            dict(repo="tiangolo/fastapi", ci_status="failure", days_since_commit=10, open_issues=1,
+                 tickets_opened=8, tickets_closed=8, prs_merged=8, open_issues_capped=False,
+                 tickets_capped=True, prs_merged_capped=True, open_issues_total_field_includes_prs=48),
+        )
+        text = pulse_core.interpret_portfolio(rows)
+        self.assertNotIn("78", text)
+        self.assertIn("25 opened against 13 closed", text)
+        items = pulse_core.derive_decisions(rows)
+        stuck = [i for i in items if "no merges" in i["title"]][0]
+        self.assertEqual(stuck["repos"], ["psf/requests"])
+        left = [i for i in items if "left open" in i["title"]][0]
+        self.assertEqual(sorted(left["repos"]), ["octocat/Hello-World", "tiangolo/fastapi"])
+        by_repo = {r["repo"]: r for r in rows}
+        self.assertNotIn("grew", by_repo["octocat/Hello-World"]["interpretation"])
+        self.assertNotIn("at least 0", " ".join(" ".join(i["evidence"]) for i in items))
 
 
 if __name__ == "__main__":

@@ -174,7 +174,7 @@ position per project, then a plain statement of what the page leaves out.
   read from a full single page of results are marked **≥** and described as
   "at least" (`INCIDENT_LOG.md` addendum H). Decision wording now agrees
   with the number of projects named. The run record's pull count says it
-  includes the latest pull.
+  includes the latest pull. A second CI-built page (29 Nov 16:42Z) showed the flags recorded live, with the limit reached for four of the five repos, and exposed an incomplete first fix: conclusions were still drawn from lower bounds. A ticket net, a "no merges" call and the portfolio ticket total now leave capped counts out and say so.
 
 `sample_dashboard_FIXTURE_TEST.html` is the older fixture-based render,
 kept as the artifact that proved the original renderer.
@@ -262,13 +262,13 @@ which is also how a real, fourth-and-fifth finding turned up, a partial
 API failure could previously make a genuinely dead project silently
 report as active, and the live test suite itself had a quota-check race
 condition. Both fixed, both now regression-tested. That was 45 tests at
-the time. The suite is now 207: 205 pass and 2 live-network tests skip in
+the time. The suite is now 230: 228 pass and 2 live-network tests skip in
 the build sandbox, 0 fail (`TEST_REPORT.md`). The hosted runs before 28 Nov ran
 127 of them: the runner then loaded a fixed list of modules that left two
 out, so CI had not run the health and dashboard tests (`INCIDENT_LOG.md`
 addendum I). It now discovers every test file, and on 28 Nov a hosted job
 ran all 207 with none skipped (one job's log seen; all three Python versions
-were reported green).
+were reported green). The 23 tests added since have not yet run on a hosted runner.
 
 **CI:** `.github/workflows/tests.yml` runs the suite on every push and
 PR across Python 3.10-3.12, using the Actions-provided token so the live
@@ -339,15 +339,15 @@ Without that, every scheduled run would start from an empty log and decide
 "pull" by default, silently defeating the cadence. Every decision records
 what triggered the run (`schedule`, `workflow_dispatch`, `local`).
 
-**What has been observed, as of 28 Nov 2026, and what has not:**
+**What has been observed, as of 29 Nov 2026, and what has not:**
 
 | Observed in the hosted repository | Not yet observed |
 |---|---|
 | Tests green on Python 3.10, 3.11, 3.12; the full 207 ran in a hosted job with none skipped (28 Nov, one job's log seen) | A real commit causing an early pull (unit-tested only) |
 | 5 of 5 tracked repos pulled live; state persisting between separate runs | `pulse_alert.py` firing, or a webhook delivering |
 | A manual run deciding `baseline_due` correctly after 27.4h | A live model running `agent_client.py` |
-| Four quiet ticks under the SHA check, no false changes | Whether ticket and merged-PR counts hit the page limit in the 28 Nov pull (not recorded) |
-| A scheduled tick performing the baseline pull (28 Nov 16:35Z, `baseline_due` at 29.8h, `"trigger": "schedule"`, 5 of 5 repos) | (none further) |
+| Five quiet ticks under the SHA check, no false changes | Whether the 28 Nov counts hit the page limit (not recorded; recorded from 29 Nov) |
+| Two scheduled ticks performing the baseline pull (28 Nov 16:35Z at 29.8h and 29 Nov 16:42Z at 24.1h, `"trigger": "schedule"`, 5 of 5 repos each) | (none further) |
 | The CI-built dashboard from that pull, matching a regeneration from the committed data | Weeks of unattended running |
 
 An independent git-based check matched all five last-commit dates on that
@@ -359,8 +359,8 @@ dashboard on purpose: an early pull because the first check of each repo
 was read as a change (25 Nov), and an early pull because the commit-list
 ETag changed with no new commit (26 Nov); the second is why the check now
 compares commit SHAs. Scheduled ticks have also not landed on the cron
-slots (00:00, 08:00, 16:00 UTC): on 28 Nov they were at 06:02Z and 16:35Z,
-with none recorded at the 08:00Z slot. The reason is not established. The
+slots (00:00, 08:00, 16:00 UTC): from 27 Nov they have come twice a day, at
+about 05–06Z and 16–18Z, with none recorded at the 00:00 or 08:00 slots. The reason is not established. The
 scheduler has 32 tests, network stubbed.
 
 ## The project status dashboard
@@ -406,7 +406,9 @@ build.
   records, 30 recently closed PRs) are lower bounds on a large repository.
   Two of the five demonstration repositories hit this limit, so their
   open-issue counts are shown as **≥**. Pagination is not implemented; see
-  `METHODOLOGY.md` and `INCIDENT_LOG.md` addendum H.
+  `METHODOLOGY.md` and `INCIDENT_LOG.md` addendum H. Conclusions are not drawn
+  from a lower bound: no ticket net, no "no merges" call and no portfolio
+  total from capped counts.
 - An AI-generated narrative layer could sit on top of the deterministic
   interpretations, the way a person writes an executive summary from
   verified figures, but the underlying figures and flags should stay

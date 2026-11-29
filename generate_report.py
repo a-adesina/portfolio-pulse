@@ -30,7 +30,8 @@ def render_markdown(rows, portfolio_position, generated_at):
     lines.append("| Project | Code health | Tickets (30d) | Budget |")
     lines.append("|---|---|---|---|")
     for r in rows:
-        tickets = (f"{r['tickets_opened']} opened / {r['tickets_closed']} closed"
+        mark = "≥" if r["tickets_capped"] else ""
+        tickets = (f"{mark}{r['tickets_opened']} opened / {mark}{r['tickets_closed']} closed"
                    if r["tickets_opened"] is not None else "n/a")
         lines.append(f"| {r['repo']} | {r['code_health']} | {tickets} | {r['budget_flag']} |")
 

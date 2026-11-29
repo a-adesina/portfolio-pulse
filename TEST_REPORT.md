@@ -1,6 +1,6 @@
 # Test Report
 
-Generated 2026-11-28 17:19 UTC. 207 tests run: 205 passed, 2 skipped, 0 failed, 0 errored.
+Generated 2026-11-29 18:01 UTC. 230 tests run: 228 passed, 2 skipped, 0 failed, 0 errored.
 
 All executed tests passed. Skipped tests (if any) are listed below with their specific reason, they are not counted as passing and should not be read as such.
 
@@ -20,6 +20,9 @@ test_single_tool_call_then_final_answer (tests.test_agent_eval.AgentEvalTests.te
 Scripted model asks for list_projects, gets the REAL result ... ok
 test_unknown_repo_surfaces_structured_error_not_a_crash (tests.test_agent_eval.AgentEvalTests.test_unknown_repo_surfaces_structured_error_not_a_crash)
 Re-runs the exact scenario MCP_VERIFICATION_LOG.md's bug fix ... ok
+test_capped_tickets_do_not_produce_a_growth_claim_on_the_page (tests.test_dashboard_render.CappedConclusionRenderTests.test_capped_tickets_do_not_produce_a_growth_claim_on_the_page) ... ok
+test_conclusion_left_open_is_shown_as_a_decision_card (tests.test_dashboard_render.CappedConclusionRenderTests.test_conclusion_left_open_is_shown_as_a_decision_card) ... ok
+test_no_such_card_when_nothing_is_capped (tests.test_dashboard_render.CappedConclusionRenderTests.test_no_such_card_when_nothing_is_capped) ... ok
 test_capped_open_issues_are_marked_with_a_floor_sign (tests.test_dashboard_render.PageLimitRenderTests.test_capped_open_issues_are_marked_with_a_floor_sign) ... ok
 test_capped_tickets_and_prs_are_marked_when_the_pull_recorded_it (tests.test_dashboard_render.PageLimitRenderTests.test_capped_tickets_and_prs_are_marked_when_the_pull_recorded_it) ... ok
 test_exact_open_issues_are_not_marked (tests.test_dashboard_render.PageLimitRenderTests.test_exact_open_issues_are_not_marked) ... ok
@@ -120,6 +123,23 @@ test_default_behaviour_is_unchanged_with_budget (tests.test_pulse_core.BudgetOpt
 test_load_and_merge_without_a_budget_path_tracks_no_budget (tests.test_pulse_core.BudgetOptionalTests.test_load_and_merge_without_a_budget_path_tracks_no_budget) ... ok
 test_over_budget_does_not_make_a_project_critical_when_not_included (tests.test_pulse_core.BudgetOptionalTests.test_over_budget_does_not_make_a_project_critical_when_not_included) ... ok
 test_position_text_never_mentions_spend_or_budget (tests.test_pulse_core.BudgetOptionalTests.test_position_text_never_mentions_spend_or_budget) ... ok
+test_a_conclusion_left_open_is_stated_not_silently_dropped (tests.test_pulse_core.CappedConclusionTests.test_a_conclusion_left_open_is_stated_not_silently_dropped) ... ok
+test_capped_merges_above_zero_leave_nothing_open (tests.test_pulse_core.CappedConclusionTests.test_capped_merges_above_zero_leave_nothing_open) ... ok
+test_capped_tickets_are_never_a_growing_backlog_decision (tests.test_pulse_core.CappedConclusionTests.test_capped_tickets_are_never_a_growing_backlog_decision) ... ok
+test_capped_tickets_are_never_called_growing_in_the_position (tests.test_pulse_core.CappedConclusionTests.test_capped_tickets_are_never_called_growing_in_the_position) ... ok
+test_capped_tickets_do_not_raise_the_risk_tier (tests.test_pulse_core.CappedConclusionTests.test_capped_tickets_do_not_raise_the_risk_tier) ... ok
+test_capped_tickets_have_no_net (tests.test_pulse_core.CappedConclusionTests.test_capped_tickets_have_no_net) ... ok
+test_capped_zero_merges_is_not_a_no_merges_decision (tests.test_pulse_core.CappedConclusionTests.test_capped_zero_merges_is_not_a_no_merges_decision) ... ok
+test_exact_tickets_are_still_a_growing_backlog_decision (tests.test_pulse_core.CappedConclusionTests.test_exact_tickets_are_still_a_growing_backlog_decision) ... ok
+test_left_open_item_wording_is_singular_for_one_project (tests.test_pulse_core.CappedConclusionTests.test_left_open_item_wording_is_singular_for_one_project) ... ok
+test_nothing_left_open_when_nothing_is_capped (tests.test_pulse_core.CappedConclusionTests.test_nothing_left_open_when_nothing_is_capped) ... ok
+test_portfolio_headline_is_unchanged_when_nothing_is_capped (tests.test_pulse_core.CappedConclusionTests.test_portfolio_headline_is_unchanged_when_nothing_is_capped) ... ok
+test_portfolio_headline_leaves_capped_projects_out_of_the_totals (tests.test_pulse_core.CappedConclusionTests.test_portfolio_headline_leaves_capped_projects_out_of_the_totals) ... ok
+test_portfolio_headline_when_every_project_is_capped (tests.test_pulse_core.CappedConclusionTests.test_portfolio_headline_when_every_project_is_capped) ... ok
+test_the_29_nov_record_draws_no_conclusion_from_a_floor (tests.test_pulse_core.CappedConclusionTests.test_the_29_nov_record_draws_no_conclusion_from_a_floor)
+The first pull that recorded the page-limit flags (29 Nov 2026, ... ok
+test_uncapped_and_unknown_tickets_still_have_a_net (tests.test_pulse_core.CappedConclusionTests.test_uncapped_and_unknown_tickets_still_have_a_net) ... ok
+test_uncapped_zero_merges_still_is (tests.test_pulse_core.CappedConclusionTests.test_uncapped_zero_merges_still_is) ... ok
 test_ci_failure_overrides_active_delivery (tests.test_pulse_core.CodeHealthPriorityTests.test_ci_failure_overrides_active_delivery) ... ok
 test_ci_failure_overrides_stale_too (tests.test_pulse_core.CodeHealthPriorityTests.test_ci_failure_overrides_stale_too) ... ok
 test_no_ci_configured_on_active_project (tests.test_pulse_core.CodeHealthPriorityTests.test_no_ci_configured_on_active_project) ... ok
@@ -221,11 +241,15 @@ test_defaults_to_local_outside_actions (tests.test_pulse_scheduler.TriggerTests.
 test_main_writes_the_trigger_into_the_decision (tests.test_pulse_scheduler.TriggerTests.test_main_writes_the_trigger_into_the_decision) ... ok
 test_manual_dispatch_is_distinguishable_from_schedule (tests.test_pulse_scheduler.TriggerTests.test_manual_dispatch_is_distinguishable_from_schedule) ... ok
 test_reads_the_github_event_name (tests.test_pulse_scheduler.TriggerTests.test_reads_the_github_event_name) ... ok
+test_capped_position_and_headline_draw_no_growth_claim (tests.test_report_render.ReportMarkingTests.test_capped_position_and_headline_draw_no_growth_claim) ... ok
+test_capped_ticket_counts_are_marked_in_the_table (tests.test_report_render.ReportMarkingTests.test_capped_ticket_counts_are_marked_in_the_table) ... ok
+test_exact_ticket_counts_are_not_marked (tests.test_report_render.ReportMarkingTests.test_exact_ticket_counts_are_not_marked) ... ok
+test_unknown_flag_is_not_marked (tests.test_report_render.ReportMarkingTests.test_unknown_flag_is_not_marked) ... ok
 test_runner_loads_every_test_module_on_disk (tests.test_runner_coverage.RunnerCoverageTests.test_runner_loads_every_test_module_on_disk) ... ok
 test_the_two_modules_once_left_out_are_loaded (tests.test_runner_coverage.RunnerCoverageTests.test_the_two_modules_once_left_out_are_loaded) ... ok
 
 ----------------------------------------------------------------------
-Ran 207 tests in 3.655s
+Ran 230 tests in 4.069s
 
 OK (skipped=2)
 ```

@@ -160,6 +160,10 @@ def build_rows(github_data, budget_data, include_budget=True):
             # None means the pull predates the check: unknown, not "no".
             row["tickets_capped"] = gh.get("tickets_capped")
             row["prs_merged_capped"] = gh.get("prs_merged_capped")
+            if row["tickets_capped"] is True:
+                # Opened and closed are both lower bounds, so their
+                # difference could be any sign. No net, no growth claim.
+                row["ticket_net"] = None
             row["code_health"] = _code_health_flag(row["delivery_flag"], row["ci_status"])
         else:
             row["default_branch"] = None
@@ -227,7 +231,10 @@ def interpret_row(row):
         tc = row["tickets_capped"]
         opened_t, closed_t = _cnt(opened, tc), _cnt(closed, tc)
         open_total = _cnt(row["open_issues"], row["open_issues_capped"])
-        if net > 0:
+        if net is None:
+            parts.append(f"Ticket flow could not be determined this cycle, the counts reached the page limit "
+                         f"({opened_t} opened and {closed_t} closed were read, {open_total} open in total).")
+        elif net > 0:
             parts.append(f"The ticket backlog grew this cycle, {opened_t} opened against {closed_t} closed ({open_total} open in total).")
         elif net < 0:
             parts.append(f"The ticket backlog shrank this cycle, {closed_t} closed against {opened_t} opened ({open_total} open in total).")
@@ -273,8 +280,12 @@ def interpret_portfolio(rows):
     broken = sum(1 for r in rows if r["code_health"] == "BROKEN")
     unmonitored = sum(1 for r in rows if r["code_health"] == "ACTIVE (unmonitored)")
 
-    total_opened = sum(r["tickets_opened"] or 0 for r in rows)
-    total_closed = sum(r["tickets_closed"] or 0 for r in rows)
+    # A project whose ticket counts hit the page limit has only lower
+    # bounds, which cannot be added or subtracted into a portfolio figure.
+    withheld_tickets = [r["repo"] for r in rows if r["tickets_capped"] is True]
+    ticket_rows = [r for r in rows if r["tickets_capped"] is not True]
+    total_opened = sum(r["tickets_opened"] or 0 for r in ticket_rows)
+    total_closed = sum(r["tickets_closed"] or 0 for r in ticket_rows)
     net_tickets = total_opened - total_closed
 
     total_variance = sum(r["variance"] for r in rows if isinstance(r["variance"], (int, float)))
@@ -289,12 +300,20 @@ def interpret_portfolio(rows):
     if unmonitored:
         parts.append(f"{_n(unmonitored, 'project')} {'has' if unmonitored == 1 else 'have'} no CI configured, commit activity is visible but pass/fail status isn't.")
 
-    if net_tickets > 0:
-        parts.append(f"Ticket backlog is growing portfolio-wide, {total_opened} opened against {total_closed} closed this cycle.")
+    where = ("portfolio-wide" if not withheld_tickets
+             else f"across the {_n(len(ticket_rows), 'project')} with complete ticket counts")
+    if withheld_tickets and not ticket_rows:
+        parts.append("Portfolio ticket flow could not be determined, every project's ticket counts reached the page limit.")
+    elif net_tickets > 0:
+        parts.append(f"Ticket backlog is growing {where}, {total_opened} opened against {total_closed} closed this cycle.")
     elif net_tickets < 0:
-        parts.append(f"Ticket backlog is shrinking portfolio-wide, {total_closed} closed against {total_opened} opened this cycle.")
+        parts.append(f"Ticket backlog is shrinking {where}, {total_closed} closed against {total_opened} opened this cycle.")
     else:
-        parts.append(f"Ticket flow was balanced portfolio-wide this cycle, {total_opened} opened and {total_closed} closed.")
+        parts.append(f"Ticket flow was balanced {where} this cycle, {total_opened} opened and {total_closed} closed.")
+    if withheld_tickets and ticket_rows:
+        parts.append(f"{_n(len(withheld_tickets), 'project')} {_are(len(withheld_tickets))} left out because "
+                     f"{'its' if len(withheld_tickets) == 1 else 'their'} ticket counts reached the page limit: "
+                     f"{', '.join(withheld_tickets)}.")
 
     if all(r["budget_flag"] == "NOT TRACKED" for r in rows) and rows:
         pass
@@ -380,7 +399,9 @@ def derive_decisions(rows):
         })
 
     stuck = [r for r in rows if r["open_issues"] is not None
-             and r["open_issues"] >= BACKLOG_NO_THROUGHPUT_OPEN_ISSUES and r["prs_merged_30d"] == 0]
+             and r["open_issues"] >= BACKLOG_NO_THROUGHPUT_OPEN_ISSUES and r["prs_merged_30d"] == 0
+             # a zero read from a full page may hide merges beyond it
+             and r["prs_merged_capped"] is not True]
     if stuck:
         items.append({
             "severity": "watch",
@@ -411,6 +432,28 @@ def derive_decisions(rows):
             "decision": "Decide whether the team has the capacity this work needs, or whether scope should move.",
             "caveat": None,
             "repos": [r["repo"] for r in growing],
+        })
+
+    left_open = []
+    for r in rows:
+        what = []
+        if r["tickets_capped"] is True:
+            what.append("ticket flow")
+        if r["prs_merged_capped"] is True and r["prs_merged_30d"] == 0:
+            what.append("whether any PRs are merging")
+        if what:
+            left_open.append((r, what))
+    if left_open:
+        items.append({
+            "severity": "unknown",
+            "title": f"{_n(len(left_open), 'project')} with a conclusion left open",
+            "evidence": [f"{r['repo']}: not determined, {' and '.join(what)}. The counts reached the page limit."
+                         for r, what in left_open],
+            "decision": ("Decide whether exact counts matter for it; if they do, the pull has to read more than one page."
+                         if len(left_open) == 1 else
+                         "Decide whether exact counts matter for these; if they do, the pull has to read more than one page."),
+            "caveat": "The figures shown are minimums. Nothing here says these backlogs are growing, or that nothing is merging.",
+            "repos": [r["repo"] for r, _ in left_open],
         })
 
     nodata = [r for r in rows if r["delivery_flag"] == "NO DATA (not pulled)"]
