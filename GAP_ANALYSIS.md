@@ -75,7 +75,7 @@ ranking:
 | Gap | Severity | Why it matters | Current state |
 |---|---|---|---|
 | Tests not wired to CI | ~~P1~~ **Addressed** | Tests only run when someone remembers to run them locally, not on every change | `.github/workflows/tests.yml` runs the suite on every push/PR across Python 3.10-3.12, using the Actions-provided token so live integration tests get a real chance to run, not just skip; verified running in a real hosted repo from 25 Nov 2026 (first run red on a test defect, since fixed; green on all three versions), see §6 and §10 |
-| No coverage measurement | P2 | 230 tests sounds substantial; the actual percentage of the codebase they exercise is unmeasured | No coverage tool configured |
+| No coverage measurement | P2 | 250 tests sounds substantial; the actual percentage of the codebase they exercise is unmeasured | No coverage tool configured |
 | Renderers and MCP tool wrappers untested by test code | ~~P1~~ **Partially addressed** | `generate_report.py`, `generate_dashboard.py`, and `mcp_server.py`'s tool logic were verified manually and visually, not by automated tests | `generate_dashboard.py` now has render tests (`tests/test_dashboard_render.py`: no spend on the page, no stale claims, text from data files escaped, wording checks). `generate_report.py` and the MCP tool wrappers are still verified once, not regression-protected |
 | No evaluation framework for the agent layer | ~~P1~~ **Partially addressed** | Nothing systematically checked the agent's scaffolding, let alone whether its live judgment stays grounded in tool results over time | `tests/test_agent_eval.py` drives the real `mcp_server.py` subprocess through `agent_client.py`'s real tool-use loop with a scripted model, and already caught two real bugs (see `INCIDENT_LOG.md` #5–#6). This tests the scaffolding the model runs on (tool-schema conversion, multi-round orchestration, structured errors, the call cap) — it does NOT test a live model's actual judgment, which still requires a credential and remains fully untested. Don't let "there's an eval suite now" become "the agent is evaluated" |
 | Never tested at real scale | P2 | Five repos, not forty; no load testing performed | Fixture-scale only |
@@ -356,8 +356,9 @@ The project was published to a public GitHub repository and the
 `unattended-pull` job ran on real ticks. This section records what was
 observed, what went wrong, and what is still unobserved, in the same
 three-way split used elsewhere in this project. The count of defects found
-is reconciled in `INCIDENT_LOG.md` and quoted here: ten found by running
-(six before hosting, four after) and seven found by reading or reasoning.
+is reconciled in `INCIDENT_LOG.md` and quoted here: eleven found by running
+(six before hosting, four after, one on 30 Nov) and eight found by reading or
+reasoning.
 
 **Observed, in the hosted environment:**
 
@@ -409,7 +410,7 @@ a hosted repo" and "has run in one"; it does not close the gap to "has run
 unattended for a real stretch of time".
 
 **Found on 28 Nov, reviewing the CI-built dashboard.** Two defects, both
-by reading, counted separately from the ten (`INCIDENT_LOG.md` addenda H
+by reading, counted separately from those found by running (`INCIDENT_LOG.md` addenda H
 and I). H: every list the pull reads is a single page, and for two of the
 five repositories the open-item page was certainly full (GitHub's own
 total was 7,594 and 258), so their open-issue counts of 47 and 49 were

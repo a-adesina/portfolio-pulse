@@ -72,7 +72,11 @@ may not invent or round a number, or state a status you didn't actually
 receive from a tool."""
 
 
-MODEL_NAME = "claude-sonnet-4-6"
+# Default is Opus, the owner's choice (30 Nov 2026). Every figure the agent
+# states is still checked against tool output by grounding_eval.py. Override
+# per deployment with PULSE_MODEL (for example a Haiku model, for cost)
+# without a code change.
+MODEL_NAME = os.environ.get("PULSE_MODEL", "claude-opus-5-5")
 MAX_TOOL_ROUNDS = 6  # hard cap, never loop indefinitely
 
 

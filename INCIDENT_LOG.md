@@ -175,8 +175,9 @@ uses these figures:
 |---|---|---|
 | By running something, before the project was hosted | #1 to #6 | 6 |
 | By running something, in the first hosted days (25 to 27 Nov 2026) | A, B, D, F | 4 |
-| **Total found by running** | | **10** |
-| By reading or reasoning, not by the failure occurring (kept apart, not counted above) | C, E, G, H, I here; the install-step and state-persistence gaps in `SOW.md` criteria 9 and 10 | 7 |
+| By running something, preparing the private deployment (30 Nov 2026) | J | 1 |
+| **Total found by running** | | **11** |
+| By reading or reasoning, not by the failure occurring (kept apart, not counted above) | C, E, G, H, I, K here; the install-step and state-persistence gaps in `SOW.md` criteria 9 and 10 | 8 |
 
 Part A is a test-suite defect. Parts B and D are defects in
 `pulse_scheduler.py` that a hosted run exposed. Part C is a design flaw
@@ -313,7 +314,7 @@ the helper after a report misstated its own cause. Part H is a data-presentation
   workflow failing, because the fix went in before the first hosted tick.
 - **Fix:** a loop that stages only the files that exist, tested under
   `set -e`.
-- **Not counted in the ten:** found by reading, then reproduced, not by
+- **Not counted among those found by running:** found by reading, then reproduced, not by
   the failure happening.
 
 ### F. A test deleted the real `pull_results.json` (test-suite defect)
@@ -356,7 +357,7 @@ the helper after a report misstated its own cause. Part H is a data-presentation
   0. Tests cover a failed request, an answer with no `rate` block, a
   non-JSON answer, a genuinely exhausted quota (still reported as
   exhausted) and a healthy quota with a `None` result (still a failure).
-- **Not counted in the ten:** the wrong wording was found by reading the
+- **Not counted among those found by running:** the wrong wording was found by reading the
   helper after seeing the report; it did not cause a wrong test result.
 
 ### H. Counts read from one page of results were shown as exact (data-presentation defect, found by reading)
@@ -422,7 +423,7 @@ the helper after a report misstated its own cause. Part H is a data-presentation
   ticket read (`_get` returns `None`) is recorded as 0, not as unknown,
   because the code treats `None` as an empty list. A rate-limited pull
   could therefore show 0 open issues.
-- **Not counted in the ten:** found by reading, not by a failure occurring.
+- **Not counted among those found by running:** found by reading, not by a failure occurring.
 
 ### I. The test runner left two test modules out of CI (test-runner defect, found by reading, reproduced by comparing counts)
 
@@ -443,16 +444,66 @@ the helper after a report misstated its own cause. Part H is a data-presentation
 - **Fix:** `run_tests.py` now discovers every `tests/test_*.py`.
   `tests/test_runner_coverage.py` fails if the runner would skip a test
   file on disk (checked: restoring the fixed list fails both of its tests).
-- **Not counted in the ten:** nothing failed, and no wrong result was
+- **Not counted among those found by running:** nothing failed, and no wrong result was
   produced; tests simply did not run where the project said they did.
+
+### J. The verifier's login overwrote git settings already in the environment (verifier defect, found by running, fixed before commit)
+
+- **Context:** on 30 Nov 2026 `verify_pull.py` was changed for private
+  repositories: a commit-only clone (`--filter=tree:0 --no-checkout`, no
+  files) that logs in with `GITHUB_TOKEN` through `GIT_CONFIG_*`
+  environment variables, so the token never appears on the command line.
+- **What happened:** the first version wrote its header as entry 0 and set
+  `GIT_CONFIG_COUNT=1`. Any `GIT_CONFIG_*` entries already in the
+  environment (proxies and CI images set their own: the build sandbox had
+  three) were overwritten or dropped.
+- **How it was found:** by running the new test suite in the build sandbox,
+  where the no-token test found entry 0 already present.
+- **Fix:** the header is appended after any existing entries.
+  Regression test: `test_existing_git_config_entries_are_kept`.
+- **Found in the same run, not counted:** with a token github.com rejects,
+  even a public clone fails ("could not read Username"). Kept as a loud
+  error row, never retried without the token, so a broken credential can't
+  hide (`test_rejected_token_fails_loudly_rather_than_falling_back`). For
+  the same reason the workflow passes the verifier a token only when a
+  GitHub App is configured; the public demo clones anonymously, as before.
+  Clone failures now report git's own reason instead of "exit status 128".
+
+### K. A strict 24h baseline drifts later each day, and one cron slot a day left no trace (scheduler design flaw, found by reading the run log)
+
+- **What was seen (25 to 30 Nov 2026):** scheduled ticks at 17:48, 06:02,
+  16:35, 05:19, 16:42 and 05:53 UTC against a `0 */8 * * *` cron: two a
+  day, 35 min to about 6 h after a slot, and one slot a day with no
+  decision in the log. Whether that slot was skipped by GitHub or failed
+  before the persist step is not established (the Actions history would
+  show it).
+- **Why it matters:** the baseline needed a full 24h. Each pull landed a
+  little later than the one before (29.8h, then 24.1h), and a tick even a
+  few minutes short of 24h skips, pushing the pull to the next tick that
+  arrives: up to about 37h between pulls.
+- **How it was found:** reading `pulse_run_log.jsonl` in a review on
+  30 Nov. No alert fired; none could, since a tick that never runs can't
+  raise one.
+- **Fix:** the cron moved to minute 23 (GitHub delays top-of-hour
+  schedules most), and the baseline is due from 23h (`BASELINE_GRACE_HOURS
+  = 1`). The cap of 3 per rolling 24h is unchanged. Tests:
+  `test_tick_inside_the_grace_hour_takes_the_baseline_pull`,
+  `test_tick_before_the_grace_hour_is_not_due`,
+  `test_grace_never_overrides_the_cap`.
+- **Still open:** nothing outside the job checks that ticks are arriving.
+  A dead-man's check (an external monitor expecting a ping every tick) is
+  the remedy; not built.
+- **Not counted among those found by running:** reasoned from the log; no
+  pull was actually missed.
 
 ---
 
 ## What this log is, and isn't
 
-Ten real defects across this build and its first hosted days (six
-before hosting, four after), zero of them hypothetical, each closed
-with a fix and a permanent regression test. Seven further gaps found by
+Eleven real defects across this build, its first hosted days and the
+private-deployment preparation (six before hosting, four in the first
+hosted days, one on 30 Nov), zero of them hypothetical, each closed
+with a fix and a permanent regression test. Eight further gaps found by
 reading or reasoning are recorded separately and not counted. This is not evidence
 that the system is now defect-free — `GAP_ANALYSIS.md` names a long list
 of things that have never been exercised at all (concurrency, real

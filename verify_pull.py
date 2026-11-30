@@ -6,8 +6,8 @@ delivery data is actually correct, without gambling on a live demo
 working in the room?
 
 This script cross-checks each repo's recorded last-commit signal against
-an INDEPENDENT source, `git clone --depth 1` directly against github.com's
-git protocol, not api.github.com's REST endpoint. That distinction
+an INDEPENDENT source, a commit-only `git clone` (latest commit object,
+no files) directly against github.com's git protocol, not api.github.com's REST endpoint. That distinction
 matters twice over: it's a different rate-limit pool entirely (git clone
 isn't subject to the same 60-requests-per-hour unauthenticated cap that
 github_status_pull.py can hit, which has happened twice during this
@@ -41,6 +41,7 @@ Usage:
     at a saved snapshot instead if you want to verify an older pull)
 """
 
+import base64
 import json
 import os
 import shutil
@@ -63,22 +64,67 @@ def days_since(iso_ts):
     return (datetime.now(timezone.utc) - dt).days
 
 
-def git_last_commit_date(owner_repo):
-    """Shallow-clone the default branch and read its last commit date.
-    Zero calls to api.github.com; this talks to github.com's git protocol
-    directly, a genuinely separate code path and a separate rate limit
-    pool (git clone has no comparable hourly cap for occasional use)."""
+def _git_auth_env(token):
+    """Environment for an authenticated clone of a private repository.
+
+    The token goes into git's config through GIT_CONFIG_COUNT/KEY/VALUE
+    environment variables, as an Authorization header scoped to github.com.
+    It is never put in the clone URL or on the command line, so it can't
+    show up in a process listing, in git's error messages or in the
+    verification report. Works for GitHub App installation tokens and
+    personal access tokens alike ("x-access-token" is GitHub's username
+    for token auth over HTTPS)."""
+    env = dict(os.environ)
+    if token:
+        basic = base64.b64encode(f"x-access-token:{token}".encode()).decode()
+        # Append after any GIT_CONFIG_* entries already in the environment
+        # (proxies and CI images set their own) rather than overwriting
+        # entry 0. Found by running: the first version replaced them.
+        try:
+            n = int(env.get("GIT_CONFIG_COUNT", "0"))
+        except ValueError:
+            n = 0
+        env.update({
+            "GIT_CONFIG_COUNT": str(n + 1),
+            f"GIT_CONFIG_KEY_{n}": "http.https://github.com/.extraheader",
+            f"GIT_CONFIG_VALUE_{n}": f"AUTHORIZATION: basic {basic}",
+        })
+    env["GIT_TERMINAL_PROMPT"] = "0"  # fail instead of hanging on a password prompt
+    return env
+
+
+# Commit-only clone: --filter=tree:0 with --no-checkout downloads the single
+# latest commit object and nothing else. No file trees, no file contents,
+# no working copy. That is all `git log -1` needs, and it means the verifier
+# never holds a copy of the tracked code, even briefly. Tested against
+# pallets/flask on 30 Nov 2026: one object fetched, zero files, same commit
+# date as the API.
+CLONE_ARGS = ["clone", "--quiet", "--depth", "1", "--single-branch",
+              "--filter=tree:0", "--no-checkout"]
+
+
+def git_last_commit_date(owner_repo, run=subprocess.run):
+    """Clone the default branch's latest commit (no files) and read its date.
+    Zero calls to api.github.com: this talks to github.com's git protocol
+    directly, a separate code path and a separate rate-limit pool. Uses
+    GITHUB_TOKEN when set, so private repositories work."""
     url = f"https://github.com/{owner_repo}.git"
     tmp = tempfile.mkdtemp(prefix="pulse_verify_")
+    env = _git_auth_env(os.environ.get("GITHUB_TOKEN"))
     try:
-        subprocess.run(
-            ["git", "clone", "--quiet", "--depth", "1", "--single-branch", url, tmp],
-            check=True, capture_output=True, timeout=30,
-        )
-        result = subprocess.run(
-            ["git", "-C", tmp, "log", "-1", "--format=%cI"],
-            check=True, capture_output=True, text=True,
-        )
+        try:
+            run(["git", *CLONE_ARGS, url, tmp],
+                check=True, capture_output=True, text=True, timeout=30, env=env)
+        except subprocess.CalledProcessError as e:
+            # Surface git's own reason (auth rejected, repo not found...)
+            # instead of a bare exit code. git never echoes the auth header,
+            # so the token can't appear here.
+            reason = (e.stderr or "").strip().splitlines()
+            raise RuntimeError(
+                f"git clone of {owner_repo} failed: {reason[-1] if reason else f'exit {e.returncode}'}"
+            ) from None
+        result = run(["git", "-C", tmp, "log", "-1", "--format=%cI"],
+                     check=True, capture_output=True, text=True, env=env)
         return result.stdout.strip()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -97,7 +143,8 @@ def main():
         "# Pull Verification Report",
         "",
         f"Run {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M')} UTC. "
-        "Independent check via `git clone --depth 1`, zero GitHub API calls. "
+        "Independent check via a commit-only `git clone` (latest commit, no files), "
+        "zero GitHub API calls. "
         "Works even when api.github.com's rate limit is fully exhausted.",
         "",
         "Post-fix status: the primary pull now reads the same default-branch "
@@ -116,7 +163,7 @@ def main():
         repo = r["repo"]
         recorded_push = r.get("last_commit_date")
         recorded_days = r.get("days_since_last_commit")
-        print(f"Checking {repo} via git clone (no API call)...")
+        print(f"Checking {repo} via commit-only git clone (no API call, no files)...")
         try:
             git_date = git_last_commit_date(repo)
             git_days = days_since(git_date)

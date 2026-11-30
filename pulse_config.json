@@ -1,0 +1,9 @@
+{
+  "tracked_repos": [
+    "tiangolo/fastapi",
+    "pallets/flask",
+    "psf/requests",
+    "github/gitignore",
+    "octocat/Hello-World"
+  ]
+}

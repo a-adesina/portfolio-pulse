@@ -71,3 +71,22 @@ repeat.
   of the ETag. Regression tests added. Five quiet ticks have followed with no false changes (2026-11-26 18:04Z, 2026-11-27 06:27Z and 17:48Z, 2026-11-28 06:02Z, 2026-11-29 05:19Z).
 - **Alert or monitoring change:** none. A decision-history view was added
   to the dashboard.
+
+### OP-3. Two ticks a day instead of three, and a baseline that drifted later each day (25 to 30 Nov 2026)
+
+- **What happened:** against a `0 */8 * * *` cron, decisions were logged at
+  17:48, 06:02, 16:35, 05:19, 16:42 and 05:53 UTC: two a day, 35 min to
+  about 6 h after a slot, and one slot a day with no trace. The baseline
+  pulls ran at 29.8h and then 24.1h. The 30 Nov pull would have skipped if
+  that afternoon's tick had arrived before 16:42Z, leaving about 37h
+  between pulls.
+- **How it was found:** the owner's review of the run log on 30 Nov. No
+  alert fired; none could, since a tick that never runs can't raise one.
+- **Cause:** GitHub delays scheduled runs, most at the top of the hour; a
+  strict 24h baseline turns that lateness into drift. Whether the missing
+  slot was skipped by GitHub or failed before the persist step is not
+  established. See `INCIDENT_LOG.md` part K.
+- **Fix and test:** cron moved to minute 23; baseline due from 23h. Three
+  regression tests.
+- **Alert or monitoring change:** none yet. An external check that expects a
+  ping every tick is the gap this exposed.

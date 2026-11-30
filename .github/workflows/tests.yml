@@ -24,7 +24,14 @@ on:
     # cadence itself was corrected to a 24h baseline. Most ticks are
     # expected to end in "not_due" and skip — that's the design working
     # as intended, not a sign something's wrong.
-    - cron: "0 */8 * * *"
+    #
+    # 30 Nov 2026 revision: moved off the top of the hour. GitHub's docs say
+    # scheduled runs are most likely to be delayed or dropped at :00, when
+    # load peaks. Observed 25-30 Nov: ticks landed 35 min to about 6 h after
+    # their slot, and one slot a day left no trace. Minute 23 is arbitrary;
+    # anything off :00 does. pulse_scheduler.py's 1 h baseline grace covers
+    # the lateness that remains.
+    - cron: "23 */8 * * *"
   workflow_dispatch:
     # Lets a scheduled or on-demand run be triggered manually from the
     # Actions tab too, useful for proving the schedule path works without
@@ -128,11 +135,28 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      - name: Mint a GitHub App token for the tracked repos
+        # Only when the deployment has a GitHub App configured (repository
+        # variable PULSE_APP_ID plus secret PULSE_APP_PRIVATE_KEY). The
+        # workflow's own GITHUB_TOKEN can only read the repo it runs in, so
+        # it cannot see other private repos in the organisation; the App's
+        # installation token can, read-only, for exactly the repos the App
+        # is installed on. Without the App (this public demo), the steps
+        # below fall back to GITHUB_TOKEN, which is enough for public repos.
+        # The token is short-lived (about an hour) and never committed.
+        id: app-token
+        if: vars.PULSE_APP_ID != ''
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.PULSE_APP_ID }}
+          private-key: ${{ secrets.PULSE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+
       - name: Run the priority-aware scheduler
         # Decides, and logs its decision, every tick. Only actually calls
         # the real pipeline (github_status_pull.main()) when due.
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
         run: python3 pulse_scheduler.py
 
       - name: Record whether this tick actually pulled
@@ -142,6 +166,13 @@ jobs:
 
       - name: Render report and dashboard, and independently verify
         if: steps.check.outputs.should_pull == 'true'
+        # verify_pull.py clones each tracked repo (latest commit only, no
+        # files). With a GitHub App configured it gets the App token, which
+        # private repos need. Without one it gets no token at all and clones
+        # anonymously, exactly as before 30 Nov: public repos need none, and
+        # an unneeded token that github.com rejected would fail the check.
+        env:
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           python3 generate_report.py
           python3 generate_dashboard.py

@@ -95,6 +95,38 @@ originally found. See `METHODOLOGY.md` for the full account.
   a reading is wrong, the fix is in named logic in `pulse_core.py`, not
   in an opaque model call generating prose at report time.
 
+## Deploying privately (another organisation's repos)
+
+Added 30 Nov 2026. The public demo tracks five open-source repos. A private
+deployment runs a copy of this repo inside the other organisation's GitHub,
+on its Actions, and reads only the repos it is given.
+
+- **Which repos:** `pulse_config.json`, `{"tracked_repos": ["owner/repo", ...]}`.
+  A missing or malformed file is an error, never a fall-back to the demo list.
+  `PULSE_CONFIG_PATH` overrides the location.
+- **Access:** a GitHub App installed only on those repos, read-only:
+  Metadata, Contents, Issues, Pull requests, Checks, Commit statuses, Actions.
+  Set repository variable `PULSE_APP_ID` and secret `PULSE_APP_PRIVATE_KEY`;
+  the workflow then mints a short-lived token for the pull and the verifier.
+  Without them it uses the workflow's own token, which only reaches public
+  repos and the repo it runs in.
+- **What Pulse reads:** repo metadata, commits, check runs and statuses,
+  issues and pull requests through the REST API, plus a commit-only clone of
+  the latest commit (one object, no files) for the independent check. It
+  writes nothing to the tracked repos. GitHub's Contents (read) permission
+  would allow reading code; Pulse doesn't use it for that.
+- **State:** the run log and results are committed back to the Pulse repo
+  itself by a bot. If `main` is protected there, allow the bot or move state
+  to a separate branch.
+- **AI layer (optional):** `agent_client.py` sends repo metadata and computed
+  figures, no code, to the Anthropic API. Model from `PULSE_MODEL`, default
+  `claude-opus-5-5`.
+- **Alerts:** secret `PULSE_ALERT_WEBHOOK_URL` (Slack or Teams incoming webhook).
+- **Removal:** uninstall the App, delete the repo, revoke the keys.
+
+Not yet built for a private deployment: a tracker adapter (Jira, Linear,
+Asana), and an external check that ticks are arriving.
+
 ## Running a full live pull
 
 ```bash
@@ -262,13 +294,13 @@ which is also how a real, fourth-and-fifth finding turned up, a partial
 API failure could previously make a genuinely dead project silently
 report as active, and the live test suite itself had a quota-check race
 condition. Both fixed, both now regression-tested. That was 45 tests at
-the time. The suite is now 230: 228 pass and 2 live-network tests skip in
+the time. The suite is now 250: 248 pass and 2 live-network tests skip in
 the build sandbox, 0 fail (`TEST_REPORT.md`). The hosted runs before 28 Nov ran
 127 of them: the runner then loaded a fixed list of modules that left two
 out, so CI had not run the health and dashboard tests (`INCIDENT_LOG.md`
 addendum I). It now discovers every test file, and on 28 Nov a hosted job
 ran all 207 with none skipped (one job's log seen; all three Python versions
-were reported green). The 23 tests added since have not yet run on a hosted runner.
+were reported green). The 43 tests added since have not yet run on a hosted runner.
 
 **CI:** `.github/workflows/tests.yml` runs the suite on every push and
 PR across Python 3.10-3.12, using the Actions-provided token so the live
@@ -309,10 +341,11 @@ wrong:
   agent path, Tier 4 on the data path, not yet a clean Tier 4. Includes
   "Path to a clean Tier 4," "Path to Tier 5," and an explanation of why
   Tier 6 isn't reachable by a solo project at all.
-- **`INCIDENT_LOG.md`** is the defect history: ten real bugs caught by
-  actually running something (six at build time, numbered #1 to #6, and
-  four in the first hosted days, lettered A, B, D and F), each with a fix and
-  a permanent regression test. Seven further gaps found by reading or
+- **`INCIDENT_LOG.md`** is the defect history: eleven real bugs caught by
+  actually running something (six at build time, numbered #1 to #6,
+  four in the first hosted days, lettered A, B, D and F, and one on
+  30 Nov, J), each with a fix and
+  a permanent regression test. Eight further gaps found by reading or
   reasoning are recorded separately and not counted.
 - **`OPERATIONAL_INCIDENTS.md`** is kept separate from the build-time log:
   incidents that happen once this runs unattended. It has two entries, both
@@ -347,7 +380,8 @@ what triggered the run (`schedule`, `workflow_dispatch`, `local`).
 | 5 of 5 tracked repos pulled live; state persisting between separate runs | `pulse_alert.py` firing, or a webhook delivering |
 | A manual run deciding `baseline_due` correctly after 27.4h | A live model running `agent_client.py` |
 | Five quiet ticks under the SHA check, no false changes | Whether the 28 Nov counts hit the page limit (not recorded; recorded from 29 Nov) |
-| Two scheduled ticks performing the baseline pull (28 Nov 16:35Z at 29.8h and 29 Nov 16:42Z at 24.1h, `"trigger": "schedule"`, 5 of 5 repos each) | (none further) |
+| Two scheduled ticks performing the baseline pull (28 Nov 16:35Z at 29.8h and 29 Nov 16:42Z at 24.1h, `"trigger": "schedule"`, 5 of 5 repos each) | The 30 Nov changes on a hosted runner: cron at minute 23, baseline due from 23h, commit-only verifier clone |
+| Ticks arriving twice a day, not three times (OP-3) | The GitHub App token path (needs a private deployment) |
 | The CI-built dashboard from that pull, matching a regeneration from the committed data | Weeks of unattended running |
 
 An independent git-based check matched all five last-commit dates on that
@@ -399,7 +433,7 @@ build.
 
 ## Extending this
 
-- Swap `TRACKED_REPOS` for real project repos once a token is set.
+- Point `pulse_config.json` at real project repos (see "Deploying privately").
 - Swap the budget CSV for a real spend-tracking API call, same interface,
   no renderer cares where `pulse_core`'s dict comes from.
 - Counts read from one page of results (100 open items, 100 ticket

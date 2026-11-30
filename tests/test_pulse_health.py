@@ -60,9 +60,11 @@ class SummarizeTests(unittest.TestCase):
         ev = [start("2026-11-26T11:59:59Z"), start("2026-11-26T12:00:01Z"), start("2026-11-27T10:49:22Z")]
         self.assertEqual(pulse_health.summarize(ev, NOW)["pulls_in_window"], 2)
 
-    def test_next_baseline_is_24h_after_the_last_pull(self):
+    def test_next_baseline_is_when_the_scheduler_would_take_it(self):
+        # 24h baseline less the scheduler's 1h grace for late ticks: the
+        # panel shows the same due point the scheduler acts on.
         s = pulse_health.summarize([start("2026-11-27T10:49:22Z")], NOW)
-        self.assertEqual(s["next_baseline_due"], datetime(2026, 11, 28, 10, 49, 22, tzinfo=timezone.utc))
+        self.assertEqual(s["next_baseline_due"], datetime(2026, 11, 28, 9, 49, 22, tzinfo=timezone.utc))
 
     def test_cap_and_window_come_from_the_scheduler_constants(self):
         import pulse_scheduler

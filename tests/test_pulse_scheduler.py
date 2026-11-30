@@ -77,6 +77,30 @@ class DecideTests(unittest.TestCase):
         self.assertTrue(should_pull)
         self.assertEqual(reason, "baseline_due")
 
+    def test_tick_inside_the_grace_hour_takes_the_baseline_pull(self):
+        # The 28 Nov tick landed at 16:35Z, 7 minutes short of 24h after a
+        # pull at 16:42Z the day before would have been. Under a strict 24h
+        # rule it skips and the next pull waits for the following tick.
+        should_pull, reason, detail = self._decide([NOW - timedelta(hours=23, minutes=53)])
+        self.assertTrue(should_pull)
+        self.assertEqual(reason, "baseline_due")
+        self.assertIn("allowing for late ticks", detail["reason_detail"])
+
+    def test_tick_before_the_grace_hour_is_not_due(self):
+        should_pull, reason, _ = self._decide([NOW - timedelta(hours=22, minutes=59)])
+        self.assertFalse(should_pull)
+        self.assertEqual(reason, "not_due")
+
+    def test_grace_never_overrides_the_cap(self):
+        # Three pulls in the trailing 24h: the cap still wins, grace or not.
+        should_pull, reason, _ = self._decide([
+            NOW - timedelta(hours=23, minutes=30),
+            NOW - timedelta(hours=10),
+            NOW - timedelta(hours=5),
+        ])
+        self.assertFalse(should_pull)
+        self.assertEqual(reason, "cap_reached")
+
     def test_recent_pull_no_repos_checked_is_not_due(self):
         should_pull, reason, _ = self._decide([NOW - timedelta(hours=2)])
         self.assertFalse(should_pull)

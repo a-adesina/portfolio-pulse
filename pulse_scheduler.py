@@ -107,6 +107,19 @@ import github_status_pull
 ROLLING_WINDOW_HOURS = 24      # the cap's window
 MAX_PULLS_PER_WINDOW = 3       # "no more than 3 pulls in a 24 hour window"
 BASELINE_INTERVAL_HOURS = 24   # "once every 24 hours unless prompted for more"
+# Scheduled ticks land late and unevenly (observed 25-30 Nov 2026: 35 min to
+# about 6 h after their cron slot, and one slot a day not appearing at all).
+# With a strict 24h test, each pull lands a little later than the one before,
+# and a tick arriving even a few minutes "early" skips, pushing the next pull
+# to the following tick: up to ~37 h between pulls. The grace lets a tick that
+# arrives up to an hour before the 24h mark take the baseline pull instead.
+# The cap of 3 pulls per rolling 24h is unaffected.
+BASELINE_GRACE_HOURS = 1
+
+
+def baseline_due_after():
+    """How long after the last pull the baseline pull falls due."""
+    return timedelta(hours=BASELINE_INTERVAL_HOURS - BASELINE_GRACE_HOURS)
 
 ETAG_CACHE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "etag_cache.json")
 DECISION_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "scheduler_last_decision.json")
@@ -260,11 +273,12 @@ def decide(now=None, log_path=None, repos=None, etag_cache_path=None, change_che
     last_pull = run_starts[-1] if run_starts else None
     detail["last_pull_at"] = last_pull.strftime("%Y-%m-%dT%H:%M:%SZ") if last_pull else None
 
-    if last_pull is None or (now - last_pull) >= timedelta(hours=BASELINE_INTERVAL_HOURS):
+    if last_pull is None or (now - last_pull) >= baseline_due_after():
         detail["reason_detail"] = (
             "no prior pull on record" if last_pull is None else
             f"{(now - last_pull).total_seconds() / 3600:.1f}h since the last pull, "
-            f">= the {BASELINE_INTERVAL_HOURS}h baseline."
+            f">= the {BASELINE_INTERVAL_HOURS}h baseline "
+            f"(due from {BASELINE_INTERVAL_HOURS - BASELINE_GRACE_HOURS}h, allowing for late ticks)."
         )
         return True, "baseline_due", detail
 

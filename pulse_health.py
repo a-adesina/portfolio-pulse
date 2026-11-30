@@ -91,7 +91,7 @@ def load_annotations(path):
 def summarize(events, now, annotations=None, history_limit=8):
     annotations = annotations or {}
     window = timedelta(hours=pulse_scheduler.ROLLING_WINDOW_HOURS)
-    baseline = timedelta(hours=pulse_scheduler.BASELINE_INTERVAL_HOURS)
+    baseline = pulse_scheduler.baseline_due_after()
 
     starts = sorted(t for t in (_parse_ts(e.get("ts")) for e in events if e.get("event") == "run_started") if t)
     finishes = [e for e in events if e.get("event") == "run_finished"]

@@ -166,11 +166,11 @@ component instead of a single checkbox.**
 
 | Component | State |
 |---|---|
-| Runs unattended | **Mechanism built and observed running in a hosted repo for just over four days; not yet for a real stretch of time.** `pulse_scheduler.py` decides each tick whether to pull: a 24h baseline, an earlier pull only when a tracked repo's newest commit SHA has changed, never more than 3 pulls per rolling 24h. The `unattended-pull` job calls it on a `schedule:` trigger and commits `pulse_run_log.jsonl`/`etag_cache.json` back so the cap and baseline survive between ticks. Observed (25 to 29 Nov 2026): five of five repos pulled live; state surviving between separate runs; a manual run correctly deciding `baseline_due` at 27.4h; five quiet ticks with no false changes; scheduled runs recording `"trigger": "schedule"` (27 Nov 17:48Z, 28 Nov 06:02Z and 16:35Z, 29 Nov 05:19Z and 16:42Z), two of which performed the baseline pull (29.8h and 24.1h, five of five repos each) and produced CI-built dashboards. Observed going wrong: two false early pulls (25 and 26 Nov), fixed, see `INCIDENT_LOG.md` B and D. Not yet observed: a real commit causing an early pull (unit-tested only). Scheduled ticks have not landed on the cron slots and the reason is not established. |
+| Runs unattended | **Mechanism built and observed running in a hosted repo for just over four days; not yet for a real stretch of time.** `pulse_scheduler.py` decides each tick whether to pull: a 24h baseline, an earlier pull only when a tracked repo's newest commit SHA has changed, never more than 3 pulls per rolling 24h. The `unattended-pull` job calls it on a `schedule:` trigger and commits `pulse_run_log.jsonl`/`etag_cache.json` back so the cap and baseline survive between ticks. Observed (25 to 29 Nov 2026): five of five repos pulled live; state surviving between separate runs; a manual run correctly deciding `baseline_due` at 27.4h; five quiet ticks with no false changes; scheduled runs recording `"trigger": "schedule"` (27 Nov 17:48Z, 28 Nov 06:02Z and 16:35Z, 29 Nov 05:19Z and 16:42Z), two of which performed the baseline pull (29.8h and 24.1h, five of five repos each) and produced CI-built dashboards. Observed going wrong: two false early pulls (25 and 26 Nov), fixed, see `INCIDENT_LOG.md` B and D. Not yet observed: a real commit causing an early pull (unit-tested only). Scheduled ticks have not landed on the cron slots: two a day instead of three, 35 min to about 6 h late, and one slot a day with no trace (`OPERATIONAL_INCIDENTS.md` OP-3). Whether that slot was skipped by GitHub or failed is not established. From 30 Nov the cron is off the top of the hour and the baseline is due from 23h, so late ticks no longer push the daily pull out; not yet observed running. |
 | Has users | Not met, and not fabricated as met. Zero real users; `SOW.md` §5 names production-scale deployment as explicitly out of scope. |
 | Evals | Two distinct eval layers now exist, both tested, neither yet run against a live model. `tests/test_agent_eval.py` evaluates the agent *scaffolding* mechanically (see Tier 4) — the loop doesn't crash or truncate data. `grounding_eval.py` (Phase 9) is the complementary live-grounding check: for a real agent answer, extract every number/status claim and diff it against the real tool output from that same run, fail on mismatch. Its extraction/comparison logic is tested (`tests/test_grounding_eval.py`); its model-facing half has never run, same stated limit as `agent_client.py` itself — no `ANTHROPIC_API_KEY` has been available at build time. |
 | Monitoring | Logging and alerting both exist and are tested; neither has fired for a real condition in real operation. `pulse_log.py` produces structured, queryable run/repo events. `pulse_alert.py` (Phase 9) reads that log and fires a real webhook POST (or states plainly what it would have sent, with none configured) on three named conditions — a crashed run, a total pull failure, a repeated-failure pattern — tested against hand-built log histories (`tests/test_pulse_alert.py`). What's missing isn't the mechanism, it's a real alert actually firing during real unattended operation; nothing in this build environment has produced that condition for real yet. |
-| Incident log | **Not met as a whole, but no longer empty.** `INCIDENT_LOG.md` remains the defect history: ten found by running (six at build time, four in the first hosted days) and seven found by reading or reasoning, counted separately. `OPERATIONAL_INCIDENTS.md` now holds two entries from the hosted days (the two false early pulls), each tied to a timestamped decision in the run log. Both were found by the owner reading the decision log, not by monitoring or a user, and no alert fired for either, so this is a builder's log of operation, not yet the incident log this tier describes. |
+| Incident log | **Not met as a whole, but no longer empty.** `INCIDENT_LOG.md` remains the defect history: eleven found by running (six at build time, four in the first hosted days, one preparing the private deployment) and eight found by reading or reasoning, counted separately. `OPERATIONAL_INCIDENTS.md` now holds two entries from the hosted days (the two false early pulls), each tied to a timestamped decision in the run log. Both were found by the owner reading the decision log, not by monitoring or a user, and no alert fired for either, so this is a builder's log of operation, not yet the incident log this tier describes. |
 
 **Honest summary for this tier:** don't claim "production" or "has
 users." Do claim, specifically, "four of this tier's five components —
@@ -211,9 +211,10 @@ written, for the first time, and watching what actually happens:
 
 **What to say until all three are done, verbatim:** "I built a
 self-verifying status pipeline and an MCP tool layer. The verification
-caught ten real bugs: four in the data path, two in the agent's
-scaffolding, and four in the first days of hosted running (two in the
-test suite, two in the scheduler). The agent on top is written and its scaffolding is tested,
+caught eleven real bugs: four in the data path, two in the agent's
+scaffolding, four in the first days of hosted running (two in the
+test suite, two in the scheduler), and one in the verifier while
+preparing a private deployment. The agent on top is written and its scaffolding is tested,
 but no agent has actually acted in this system yet, and here's exactly
 how I'd prove it." That holds under a third follow-up, in a hostile
 interviewer's style, because every clause in it is backed by a file. "I built a
@@ -362,8 +363,8 @@ than overclaimed.**
 - **Multi-agent hand-offs:** not present. One MCP server, one agent
   client, no hand-off between agents of any kind.
 - **Failures become tests:** this is real, and it is the one part of
-  this tier worth claiming explicitly. Every one of the ten incidents
-  found by running (the six numbered ones and addendum A, B, D and F in
+  this tier worth claiming explicitly. Every one of the eleven incidents
+  found by running (the six numbered ones and addendum A, B, D, F and J in
   `INCIDENT_LOG.md`) produced a permanent regression test, or for A a
   corrected test, not just a fix. Examples: `test_partial_failure_on_commit_lookup_does_not_report_false_active`,
   `test_403_rate_limit_never_retries`, and the two new agent-eval tests

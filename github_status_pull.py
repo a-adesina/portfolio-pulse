@@ -66,13 +66,41 @@ CLOSED_PR_PAGE_SIZE = 30    # most recently updated closed PRs read
 MAX_RETRIES = 3
 RETRY_BACKOFF_BASE_SECONDS = 1  # 1s, 2s, 4s
 
-TRACKED_REPOS = [
-    "tiangolo/fastapi",
-    "pallets/flask",
-    "psf/requests",
-    "github/gitignore",
-    "octocat/Hello-World",
-]
+# Which repositories to track lives in pulse_config.json, not in code, so a
+# deployment (for example a private copy inside another organisation) points
+# Pulse at its own repos by editing one data file. PULSE_CONFIG_PATH overrides
+# the location. A missing or malformed config is an error, never a silent
+# fall-back to some default list: a deployment that quietly tracked the wrong
+# repos would report confidently about the wrong things.
+CONFIG_PATH = os.environ.get(
+    "PULSE_CONFIG_PATH",
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "pulse_config.json"),
+)
+
+
+def load_tracked_repos(path=None):
+    """Reads `tracked_repos` from the config file and validates it: a
+    non-empty list of unique "owner/repo" strings."""
+    path = path or CONFIG_PATH
+    if not os.path.exists(path):
+        raise FileNotFoundError(
+            f"Pulse config not found at {path}. Create it with "
+            '{"tracked_repos": ["owner/repo", ...]} or set PULSE_CONFIG_PATH.'
+        )
+    with open(path) as f:
+        config = json.load(f)
+    repos = config.get("tracked_repos") if isinstance(config, dict) else None
+    if not isinstance(repos, list) or not repos:
+        raise ValueError(f"{path}: 'tracked_repos' must be a non-empty list.")
+    for r in repos:
+        if not isinstance(r, str) or r.count("/") != 1 or not all(r.split("/")):
+            raise ValueError(f"{path}: {r!r} is not in 'owner/repo' form.")
+    if len(set(repos)) != len(repos):
+        raise ValueError(f"{path}: 'tracked_repos' lists a repository more than once.")
+    return list(repos)
+
+
+TRACKED_REPOS = load_tracked_repos()
 
 API_BASE = "https://api.github.com"
 

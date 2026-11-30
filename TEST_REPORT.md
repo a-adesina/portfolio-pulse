@@ -1,6 +1,6 @@
 # Test Report
 
-Generated 2026-11-29 18:01 UTC. 230 tests run: 228 passed, 2 skipped, 0 failed, 0 errored.
+Generated 2026-11-30 14:07 UTC. 250 tests run: 248 passed, 2 skipped, 0 failed, 0 errored.
 
 All executed tests passed. Skipped tests (if any) are listed below with their specific reason, they are not counted as passing and should not be read as such.
 
@@ -20,6 +20,23 @@ test_single_tool_call_then_final_answer (tests.test_agent_eval.AgentEvalTests.te
 Scripted model asks for list_projects, gets the REAL result ... ok
 test_unknown_repo_surfaces_structured_error_not_a_crash (tests.test_agent_eval.AgentEvalTests.test_unknown_repo_surfaces_structured_error_not_a_crash)
 Re-runs the exact scenario MCP_VERIFICATION_LOG.md's bug fix ... ok
+test_committed_config_matches_what_the_pull_tracks (tests.test_config_and_verify.ConfigTests.test_committed_config_matches_what_the_pull_tracks) ... ok
+test_duplicates_rejected (tests.test_config_and_verify.ConfigTests.test_duplicates_rejected) ... ok
+test_empty_list_rejected (tests.test_config_and_verify.ConfigTests.test_empty_list_rejected) ... ok
+test_invalid_json_rejected (tests.test_config_and_verify.ConfigTests.test_invalid_json_rejected) ... ok
+test_malformed_names_rejected (tests.test_config_and_verify.ConfigTests.test_malformed_names_rejected) ... ok
+test_missing_config_is_an_error_not_a_default (tests.test_config_and_verify.ConfigTests.test_missing_config_is_an_error_not_a_default) ... ok
+test_missing_key_rejected (tests.test_config_and_verify.ConfigTests.test_missing_key_rejected) ... ok
+test_valid_config_loads_in_order (tests.test_config_and_verify.ConfigTests.test_valid_config_loads_in_order) ... ok
+test_model_overridable_by_environment (tests.test_config_and_verify.ModelDefaultTests.test_model_overridable_by_environment) ... ok
+test_clone_is_commit_only (tests.test_config_and_verify.VerifierCloneTests.test_clone_is_commit_only) ... ok
+test_existing_git_config_entries_are_kept (tests.test_config_and_verify.VerifierCloneTests.test_existing_git_config_entries_are_kept) ... ok
+test_no_token_leaves_git_config_untouched (tests.test_config_and_verify.VerifierCloneTests.test_no_token_leaves_git_config_untouched) ... ok
+test_rejected_token_fails_loudly_rather_than_falling_back (tests.test_config_and_verify.VerifierCloneTests.test_rejected_token_fails_loudly_rather_than_falling_back) ... ok
+test_temp_clone_removed_even_when_clone_fails (tests.test_config_and_verify.VerifierCloneTests.test_temp_clone_removed_even_when_clone_fails) ... ok
+test_token_never_on_the_command_line_or_in_the_url (tests.test_config_and_verify.VerifierCloneTests.test_token_never_on_the_command_line_or_in_the_url) ... ok
+test_token_passed_as_scoped_auth_header (tests.test_config_and_verify.VerifierCloneTests.test_token_passed_as_scoped_auth_header) ... ok
+test_live_commit_only_clone_fetches_no_files (tests.test_config_and_verify.VerifierLiveCloneTest.test_live_commit_only_clone_fetches_no_files) ... ok
 test_capped_tickets_do_not_produce_a_growth_claim_on_the_page (tests.test_dashboard_render.CappedConclusionRenderTests.test_capped_tickets_do_not_produce_a_growth_claim_on_the_page) ... ok
 test_conclusion_left_open_is_shown_as_a_decision_card (tests.test_dashboard_render.CappedConclusionRenderTests.test_conclusion_left_open_is_shown_as_a_decision_card) ... ok
 test_no_such_card_when_nothing_is_capped (tests.test_dashboard_render.CappedConclusionRenderTests.test_no_such_card_when_nothing_is_capped) ... ok
@@ -200,7 +217,7 @@ test_history_is_limited_to_the_most_recent_in_order (tests.test_pulse_health.Sum
 test_info_note_keeps_its_kind_and_text (tests.test_pulse_health.SummarizeTests.test_info_note_keeps_its_kind_and_text) ... ok
 test_last_decision_is_the_newest (tests.test_pulse_health.SummarizeTests.test_last_decision_is_the_newest) ... ok
 test_last_pull_and_its_result (tests.test_pulse_health.SummarizeTests.test_last_pull_and_its_result) ... ok
-test_next_baseline_is_24h_after_the_last_pull (tests.test_pulse_health.SummarizeTests.test_next_baseline_is_24h_after_the_last_pull) ... ok
+test_next_baseline_is_when_the_scheduler_would_take_it (tests.test_pulse_health.SummarizeTests.test_next_baseline_is_when_the_scheduler_would_take_it) ... ok
 test_note_attaches_only_on_an_exact_timestamp_match (tests.test_pulse_health.SummarizeTests.test_note_attaches_only_on_an_exact_timestamp_match) ... ok
 test_plain_string_note_is_a_defect_note (tests.test_pulse_health.SummarizeTests.test_plain_string_note_is_a_defect_note) ... ok
 test_pulls_in_window_only_counts_the_trailing_24h (tests.test_pulse_health.SummarizeTests.test_pulls_in_window_only_counts_the_trailing_24h) ... ok
@@ -221,12 +238,15 @@ test_values_saved_under_earlier_schemes_are_ignored (tests.test_pulse_scheduler.
 test_cap_counts_only_the_trailing_window_not_all_history (tests.test_pulse_scheduler.DecideTests.test_cap_counts_only_the_trailing_window_not_all_history) ... ok
 test_cap_reached_blocks_baseline_and_priority_both (tests.test_pulse_scheduler.DecideTests.test_cap_reached_blocks_baseline_and_priority_both) ... ok
 test_failed_pulls_still_count_toward_the_cap (tests.test_pulse_scheduler.DecideTests.test_failed_pulls_still_count_toward_the_cap) ... ok
+test_grace_never_overrides_the_cap (tests.test_pulse_scheduler.DecideTests.test_grace_never_overrides_the_cap) ... ok
 test_last_pull_exactly_at_boundary_is_baseline_due (tests.test_pulse_scheduler.DecideTests.test_last_pull_exactly_at_boundary_is_baseline_due) ... ok
 test_last_pull_over_24h_ago_is_baseline_due (tests.test_pulse_scheduler.DecideTests.test_last_pull_over_24h_ago_is_baseline_due) ... ok
 test_no_history_is_baseline_due (tests.test_pulse_scheduler.DecideTests.test_no_history_is_baseline_due) ... ok
 test_recent_pull_no_change_detected_is_not_due (tests.test_pulse_scheduler.DecideTests.test_recent_pull_no_change_detected_is_not_due) ... ok
 test_recent_pull_no_repos_checked_is_not_due (tests.test_pulse_scheduler.DecideTests.test_recent_pull_no_repos_checked_is_not_due) ... ok
 test_recent_pull_with_change_is_priority_trigger (tests.test_pulse_scheduler.DecideTests.test_recent_pull_with_change_is_priority_trigger) ... ok
+test_tick_before_the_grace_hour_is_not_due (tests.test_pulse_scheduler.DecideTests.test_tick_before_the_grace_hour_is_not_due) ... ok
+test_tick_inside_the_grace_hour_takes_the_baseline_pull (tests.test_pulse_scheduler.DecideTests.test_tick_inside_the_grace_hour_takes_the_baseline_pull) ... ok
 test_unknown_change_result_never_triggers_a_pull (tests.test_pulse_scheduler.DecideTests.test_unknown_change_result_never_triggers_a_pull) ... ok
 test_empty_list_is_unknown (tests.test_pulse_scheduler.FetchLatestShaTests.test_empty_list_is_unknown) ... ok
 test_http_error_status_is_passed_through (tests.test_pulse_scheduler.FetchLatestShaTests.test_http_error_status_is_passed_through) ... ok
@@ -249,7 +269,7 @@ test_runner_loads_every_test_module_on_disk (tests.test_runner_coverage.RunnerCo
 test_the_two_modules_once_left_out_are_loaded (tests.test_runner_coverage.RunnerCoverageTests.test_the_two_modules_once_left_out_are_loaded) ... ok
 
 ----------------------------------------------------------------------
-Ran 230 tests in 4.069s
+Ran 250 tests in 6.595s
 
 OK (skipped=2)
 ```
