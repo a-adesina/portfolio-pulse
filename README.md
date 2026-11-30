@@ -300,7 +300,7 @@ the build sandbox, 0 fail (`TEST_REPORT.md`). The hosted runs before 28 Nov ran
 out, so CI had not run the health and dashboard tests (`INCIDENT_LOG.md`
 addendum I). It now discovers every test file, and on 28 Nov a hosted job
 ran all 207 with none skipped (one job's log seen; all three Python versions
-were reported green). The 43 tests added since have not yet run on a hosted runner.
+were reported green). On 29 Nov the generated test report of the Python 3.12 job (18:12Z) showed all 230 run, 230 passed, none skipped; the other two versions were reported green, their reports not seen. On 30 Nov a hosted job's log line for the d1ce514 push showed all 250 run, none skipped (Python 3.12).
 
 **CI:** `.github/workflows/tests.yml` runs the suite on every push and
 PR across Python 3.10-3.12, using the Actions-provided token so the live
@@ -376,7 +376,7 @@ what triggered the run (`schedule`, `workflow_dispatch`, `local`).
 
 | Observed in the hosted repository | Not yet observed |
 |---|---|
-| Tests green on Python 3.10, 3.11, 3.12; the full 207 ran in a hosted job with none skipped (28 Nov, one job's log seen) | A real commit causing an early pull (unit-tested only) |
+| Tests green on Python 3.10, 3.11, 3.12; the full 230 ran in the Python 3.12 job (29 Nov, report seen), and all 250 ran in a hosted job with none skipped (30 Nov, one log line seen, Python 3.12) | A real commit causing an early pull (unit-tested only) |
 | 5 of 5 tracked repos pulled live; state persisting between separate runs | `pulse_alert.py` firing, or a webhook delivering |
 | A manual run deciding `baseline_due` correctly after 27.4h | A live model running `agent_client.py` |
 | Five quiet ticks under the SHA check, no false changes | Whether the 28 Nov counts hit the page limit (not recorded; recorded from 29 Nov) |

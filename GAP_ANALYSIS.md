@@ -421,8 +421,7 @@ not known. I: `run_tests.py` loaded a fixed list of modules, which left the
 health and dashboard tests (34 then) out of CI; the 127 quoted in the
 documents counted only the runner's list, and the suite on disk was 161.
 Fixed by discovery plus a test that compares the runner with the files on
-disk. After the fix a hosted job ran all 207 tests with none skipped
-(28 Nov; one job's log seen, the other two Python versions reported green). The review also corrected presentation: decision text now agrees with
+disk. After the fix a hosted job ran all 207 tests with none skipped (28 Nov; one job's log seen, the other two Python versions reported green), and the Python 3.12 job's test report of 29 Nov (18:12Z) shows all 230 run, none skipped. The review also corrected presentation: decision text now agrees with
 the number of projects named, the run record's pull count says it includes
 the latest pull, and the manual run of 27 Nov 10:49Z carries a note.
 
