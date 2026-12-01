@@ -199,6 +199,36 @@ class RunRecordRenderTests(unittest.TestCase):
         self.assertIn('class="chip chip-flag"', out)
 
 
+class TickRecordRenderTests(unittest.TestCase):
+    def _ev(self, *triggers):
+        return [{"ts": f"2026-11-27T{h:02d}:00:00Z", "event": "scheduler_decision",
+                 "reason": "not_due", "should_pull": False, **({"trigger": t} if t else {})}
+                for h, t in zip((3, 6, 9), triggers)]
+
+    def test_scheduled_ticks_are_shown_against_the_number_asked_for(self):
+        out = _render([_gh("a/a")], events=self._ev("schedule", "schedule", "schedule"))
+        self.assertIn("Scheduled ticks in last 24h", out)
+        self.assertIn("3 of 8 asked for", out)
+
+    def test_longest_gap_is_shown(self):
+        out = _render([_gh("a/a")], events=self._ev("schedule", "schedule", "schedule"))
+        self.assertIn("longest gap between decisions 3h", out)
+
+    def test_manual_and_unlabelled_decisions_are_named_not_counted_as_scheduled(self):
+        out = _render([_gh("a/a")], events=self._ev("workflow_dispatch", None, "schedule"))
+        self.assertIn("1 of 8 asked for", out)
+        self.assertIn("1 manual or other", out)
+        self.assertIn("1 without a trigger label", out)
+
+    def test_a_shortfall_is_not_called_a_failure(self):
+        out = _render([_gh("a/a")], events=self._ev("schedule"))
+        self.assertIn("means ticks are missing, not that any failed", out)
+
+    def test_empty_log_still_renders_the_fact(self):
+        out = _render([_gh("a/a")])
+        self.assertIn("0 of 8 asked for", out)
+
+
 class CappedConclusionRenderTests(unittest.TestCase):
     def test_capped_tickets_do_not_produce_a_growth_claim_on_the_page(self):
         out = _render([_gh("a/a", tickets_opened_recent=60, tickets_closed_recent=1, tickets_capped=True,

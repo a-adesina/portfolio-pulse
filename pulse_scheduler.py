@@ -117,6 +117,19 @@ BASELINE_INTERVAL_HOURS = 24   # "once every 24 hours unless prompted for more"
 # The cap of 3 pulls per rolling 24h is unaffected.
 BASELINE_GRACE_HOURS = 1
 
+# How often the workflow's cron asks for a tick (".github/workflows/tests.yml":
+# "23 */3 * * *"). The scheduler never reads the cron; this constant exists so
+# the dashboard can say how many ticks the cron asks for in a day, and a test
+# fails if the two ever disagree. GitHub starts scheduled runs late or not at
+# all, so the number of ticks recorded can fall short of this.
+TICK_INTERVAL_HOURS = 3
+
+
+def expected_ticks_per_window():
+    """Ticks the cron asks for in one rolling window."""
+    return ROLLING_WINDOW_HOURS // TICK_INTERVAL_HOURS
+
+
 
 def baseline_due_after():
     """How long after the last pull the baseline pull falls due."""

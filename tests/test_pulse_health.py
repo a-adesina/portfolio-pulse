@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pulse_health
+import pulse_scheduler
 
 NOW = datetime(2026, 11, 27, 12, 0, 0, tzinfo=timezone.utc)
 
@@ -122,6 +123,63 @@ class SummarizeTests(unittest.TestCase):
     def test_last_decision_is_the_newest(self):
         ev = [dec("2026-11-27T01:00:00Z", "not_due"), dec("2026-11-27T02:00:00Z", "baseline_due", True)]
         self.assertEqual(pulse_health.summarize(ev, NOW)["last_decision"]["reason"], "baseline_due")
+
+
+class TickRecordTests(unittest.TestCase):
+    def test_counts_only_scheduled_decisions_inside_the_window(self):
+        events = [
+            dec("2026-11-26T11:00:00Z", "not_due", trigger="schedule"),   # outside (25h before)
+            dec("2026-11-26T15:00:00Z", "not_due", trigger="schedule"),
+            dec("2026-11-26T18:00:00Z", "not_due", trigger="schedule"),
+            dec("2026-11-27T06:00:00Z", "not_due", trigger="schedule"),
+        ]
+        t = pulse_health.summarize(events, NOW)["ticks"]
+        self.assertEqual(t["scheduled"], 3)
+        self.assertEqual(t["expected"], 8)
+
+    def test_manual_and_unlabelled_are_counted_apart_never_as_scheduled(self):
+        events = [
+            dec("2026-11-27T01:00:00Z", "baseline_due", True, trigger="workflow_dispatch"),
+            dec("2026-11-27T03:00:00Z", "not_due"),                         # no trigger field
+            dec("2026-11-27T06:00:00Z", "not_due", trigger="schedule"),
+        ]
+        t = pulse_health.summarize(events, NOW)["ticks"]
+        self.assertEqual((t["scheduled"], t["other"], t["unlabelled"]), (1, 1, 1))
+
+    def test_longest_gap_includes_the_gap_that_reaches_back_across_the_window_start(self):
+        events = [
+            dec("2026-11-26T08:00:00Z", "not_due", trigger="schedule"),     # 28h before NOW
+            dec("2026-11-26T18:00:00Z", "not_due", trigger="schedule"),     # gap of 10h, inside window
+            dec("2026-11-27T06:00:00Z", "not_due", trigger="schedule"),     # gap of 12h
+        ]
+        self.assertEqual(pulse_health.summarize(events, NOW)["ticks"]["longest_gap_hours"], 12.0)
+
+    def test_a_single_decision_has_no_gap(self):
+        events = [dec("2026-11-27T06:00:00Z", "not_due", trigger="schedule")]
+        self.assertIsNone(pulse_health.summarize(events, NOW)["ticks"]["longest_gap_hours"])
+
+    def test_no_decisions_is_zero_not_an_error(self):
+        t = pulse_health.summarize([], NOW)["ticks"]
+        self.assertEqual((t["scheduled"], t["other"], t["unlabelled"]), (0, 0, 0))
+        self.assertIsNone(t["longest_gap_hours"])
+
+    def test_expected_count_comes_from_the_tick_interval(self):
+        t = pulse_health.summarize([], NOW)["ticks"]
+        self.assertEqual(t["expected"] * t["interval_hours"], pulse_scheduler.ROLLING_WINDOW_HOURS)
+
+    def test_the_workflow_cron_matches_the_tick_interval_the_page_states(self):
+        import re
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            ".github", "workflows", "tests.yml")
+        with open(path) as f:
+            crons = re.findall(r'^\s*-\s*cron:\s*"([^"]+)"', f.read(), flags=re.M)
+        self.assertEqual(len(crons), 1, f"expected one cron entry, found {crons}")
+        minute, hour = crons[0].split()[:2]
+        self.assertRegex(minute, r"^\d+$")
+        self.assertNotEqual(minute, "0", "the cron should stay off the top of the hour")
+        m = re.fullmatch(r"\*/(\d+)", hour)
+        self.assertIsNotNone(m, f"hour field {hour!r} is not a */N step")
+        self.assertEqual(int(m.group(1)), pulse_scheduler.TICK_INTERVAL_HOURS)
 
 
 class LoadTests(unittest.TestCase):

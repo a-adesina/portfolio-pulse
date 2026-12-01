@@ -108,6 +108,23 @@ def render_decision(d):
     </div>"""
 
 
+def render_ticks(h):
+    """The scheduler-tick fact: recorded against asked-for, with the longest gap.
+    A shortfall is shown as a shortfall; nothing here says why."""
+    t = h["ticks"]
+    parts = []
+    if t["longest_gap_hours"] is not None:
+        parts.append(f"longest gap between decisions {t['longest_gap_hours']:g}h")
+    if t["other"]:
+        parts.append(f"{t['other']} manual or other")
+    if t["unlabelled"]:
+        parts.append(f"{t['unlabelled']} without a trigger label")
+    sub_txt = "; ".join(parts) if parts else "no other decisions in the window"
+    return (f'<div><div class="fact-label">Scheduled ticks in last {h["window_hours"]}h</div>'
+            f'<div class="fact-value">{t["scheduled"]} of {t["expected"]} asked for</div>'
+            f'<div class="fact-sub">{_e(sub_txt)}</div></div>')
+
+
 def render_health(h):
     last = h["last_pull_at"]
     res = h["last_pull_result"]
@@ -148,7 +165,8 @@ def render_health(h):
           <div class="fact-sub">counted including the latest pull</div>
           <div class="bar"><div class="bar-fill" style="width:{pct}%"></div></div></div>
         <div><div class="fact-label">Next baseline pull due</div><div class="fact-value">{_fmt_ts(h['next_baseline_due'])}</div><div class="fact-sub">sooner only if a repo's code changes</div></div>
-        <div><div class="fact-label">Last decision</div><div class="fact-value">{ld_txt}</div><div class="fact-sub">{ld_sub}</div></div>
+                <div><div class="fact-label">Last decision</div><div class="fact-value">{ld_txt}</div><div class="fact-sub">{ld_sub}</div></div>
+        {render_ticks(h)}
       </div>
       <div class="fact-label" style="margin-top:14px">Decision history, oldest to newest ({len(h['history'])} of {h['total_decisions_on_record']} on record)</div>
       <div class="chips">{chips_html}</div>
@@ -348,6 +366,7 @@ def render_dashboard(rows, portfolio_position, decisions, health, generated_at, 
         <li>No spend or budget figures: there is no real budget feed behind this demonstration, so none are shown.</li>
         <li>Activity signals, not effort or quality. A quiet repository can be a finished one; a red build can be a flaky test.</li>
         <li>"Stale" means no commit on the default branch for more than {github_status_pull.STALENESS_THRESHOLD_DAYS} days.</li>
+                <li>Scheduled ticks: the cron asks for one every {health['ticks']['interval_hours']} hours. GitHub starts scheduled runs late or not at all, and a run that never started leaves no record, so a count below the number asked for means ticks are missing, not that any failed. The count is read at the latest pull; the page is not rebuilt on ticks that skip.</li>
         <li>Pull cadence: a baseline pull about every {health['baseline_hours']} hours (due {health['baseline_due_hours']} hours after the last pull, so a late scheduled tick still takes it), an earlier pull only when a repository's code changes, never more than {health['cap']} in any rolling {health['window_hours']} hours.</li>
       </ul>
     </div>

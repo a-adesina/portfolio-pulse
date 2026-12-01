@@ -88,7 +88,35 @@ def load_annotations(path):
     return out
 
 
-def summarize(events, now, annotations=None, history_limit=8):
+def tick_record(decisions, now):
+    """What the log shows about scheduler ticks in the trailing window.
+
+    Counts decisions the log recorded. A tick GitHub never started leaves no
+    record, so a shortfall means ticks missing, not that any failed. Only
+    decisions labelled "schedule" count as scheduled ticks; manual runs and
+    entries from before the trigger field existed are counted apart, never
+    assumed to be scheduled.
+    """
+    window = timedelta(hours=pulse_scheduler.ROLLING_WINDOW_HOURS)
+    stamped = sorted(
+        (t, e) for t, e in ((_parse_ts(e.get("ts")), e) for e in decisions) if t is not None
+    )
+    in_window = [(i, t, e) for i, (t, e) in enumerate(stamped) if t > now - window and t <= now]
+    scheduled = sum(1 for _, _, e in in_window if e.get("trigger") == "schedule")
+    unlabelled = sum(1 for _, _, e in in_window if not e.get("trigger"))
+    other = len(in_window) - scheduled - unlabelled
+    gaps = [(t - stamped[i - 1][0]).total_seconds() / 3600 for i, t, _ in in_window if i > 0]
+    return {
+        "expected": pulse_scheduler.expected_ticks_per_window(),
+        "interval_hours": pulse_scheduler.TICK_INTERVAL_HOURS,
+        "scheduled": scheduled,
+        "other": other,
+        "unlabelled": unlabelled,
+        "longest_gap_hours": round(max(gaps), 1) if gaps else None,
+    }
+
+
+def summarize(events, now, annotations=None, history_limit=16):
     annotations = annotations or {}
     window = timedelta(hours=pulse_scheduler.ROLLING_WINDOW_HOURS)
     baseline = pulse_scheduler.baseline_due_after()
@@ -142,5 +170,6 @@ def summarize(events, now, annotations=None, history_limit=8):
         "last_decision": last_decision,
         "history": history,
         "total_pulls_on_record": len(starts),
-        "total_decisions_on_record": len(decisions),
+                "total_decisions_on_record": len(decisions),
+        "ticks": tick_record(decisions, now),
     }

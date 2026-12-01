@@ -31,7 +31,15 @@ on:
     # their slot, and one slot a day left no trace. Minute 23 is arbitrary;
     # anything off :00 does. pulse_scheduler.py's 1 h baseline grace covers
     # the lateness that remains.
-    - cron: "23 */8 * * *"
+        #
+    # 1 Dec 2026 revision: every 3 hours instead of every 8. Moving off :00
+    # did not stop late and missing runs (a slot on 30 Nov and one on 1 Dec
+    # left no run at all, and the morning run came about 6.5 h late). GitHub
+    # gives no guarantee, so this asks for 8 chances a day instead of 3. A
+    # tick that ends "not_due" costs one commit of state and a handful of
+    # API requests. pulse_scheduler.TICK_INTERVAL_HOURS must match this
+    # step; a test compares them.
+    - cron: "23 */3 * * *"
   workflow_dispatch:
     # Lets a scheduled or on-demand run be triggered manually from the
     # Actions tab too, useful for proving the schedule path works without
