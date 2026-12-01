@@ -348,7 +348,7 @@ def render_dashboard(rows, portfolio_position, decisions, health, generated_at, 
         <li>No spend or budget figures: there is no real budget feed behind this demonstration, so none are shown.</li>
         <li>Activity signals, not effort or quality. A quiet repository can be a finished one; a red build can be a flaky test.</li>
         <li>"Stale" means no commit on the default branch for more than {github_status_pull.STALENESS_THRESHOLD_DAYS} days.</li>
-        <li>Pull cadence: a baseline pull every {health['window_hours']} hours, an earlier pull only when a repository's code changes, never more than {health['cap']} in any rolling {health['window_hours']} hours.</li>
+        <li>Pull cadence: a baseline pull about every {health['baseline_hours']} hours (due {health['baseline_due_hours']} hours after the last pull, so a late scheduled tick still takes it), an earlier pull only when a repository's code changes, never more than {health['cap']} in any rolling {health['window_hours']} hours.</li>
       </ul>
     </div>
 

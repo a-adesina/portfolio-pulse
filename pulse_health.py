@@ -136,6 +136,8 @@ def summarize(events, now, annotations=None, history_limit=8):
         "pulls_in_window": pulls_in_window,
         "cap": pulse_scheduler.MAX_PULLS_PER_WINDOW,
         "window_hours": pulse_scheduler.ROLLING_WINDOW_HOURS,
+        "baseline_hours": pulse_scheduler.BASELINE_INTERVAL_HOURS,
+        "baseline_due_hours": int(pulse_scheduler.baseline_due_after().total_seconds() // 3600),
         "next_baseline_due": (last_start + baseline) if last_start else None,
         "last_decision": last_decision,
         "history": history,

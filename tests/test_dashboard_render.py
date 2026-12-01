@@ -110,6 +110,16 @@ class RenderTests(unittest.TestCase):
         out = _render([_gh("a/a")])
         self.assertIn(f"never more than {pulse_scheduler.MAX_PULLS_PER_WINDOW} in any rolling {pulse_scheduler.ROLLING_WINDOW_HOURS} hours", out)
 
+    def test_cadence_statement_agrees_with_the_due_time_shown(self):
+        # The page used to say "every 24 hours" while showing a next-baseline
+        # time 23h after the last pull.
+        import pulse_scheduler
+        out = _render([_gh("a/a")])
+        due = int(pulse_scheduler.baseline_due_after().total_seconds() // 3600)
+        self.assertIn(f"about every {pulse_scheduler.BASELINE_INTERVAL_HOURS} hours", out)
+        self.assertIn(f"due {due} hours after the last pull", out)
+        self.assertNotIn(f"baseline pull every {pulse_scheduler.BASELINE_INTERVAL_HOURS} hours", out)
+
     def test_main_runs_end_to_end_without_a_budget_file(self):
         d = tempfile.mkdtemp()
         with open(os.path.join(d, "pull_results.json"), "w") as f:

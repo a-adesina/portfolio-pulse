@@ -294,13 +294,13 @@ which is also how a real, fourth-and-fifth finding turned up, a partial
 API failure could previously make a genuinely dead project silently
 report as active, and the live test suite itself had a quota-check race
 condition. Both fixed, both now regression-tested. That was 45 tests at
-the time. The suite is now 250: 248 pass and 2 live-network tests skip in
+the time. The suite is now 254: 252 pass and 2 live-network tests skip in
 the build sandbox, 0 fail (`TEST_REPORT.md`). The hosted runs before 28 Nov ran
 127 of them: the runner then loaded a fixed list of modules that left two
 out, so CI had not run the health and dashboard tests (`INCIDENT_LOG.md`
 addendum I). It now discovers every test file, and on 28 Nov a hosted job
 ran all 207 with none skipped (one job's log seen; all three Python versions
-were reported green). On 29 Nov the generated test report of the Python 3.12 job (18:12Z) showed all 230 run, 230 passed, none skipped; the other two versions were reported green, their reports not seen. On 30 Nov a hosted job's log line for the d1ce514 push showed all 250 run, none skipped (Python 3.12).
+were reported green). On 29 Nov the generated test report of the Python 3.12 job (18:12Z) showed all 230 run, 230 passed, none skipped; the other two versions were reported green, their reports not seen. On 30 Nov a hosted job's log line for the d1ce514 push showed all 250 run, none skipped (Python 3.12). The 4 tests added since have not yet been seen on a hosted runner.
 
 **CI:** `.github/workflows/tests.yml` runs the suite on every push and
 PR across Python 3.10-3.12, using the Actions-provided token so the live

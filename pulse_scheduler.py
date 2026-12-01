@@ -26,10 +26,11 @@ The decision logic, in priority order, every time this runs:
      else below, including a detected change. "No more than 3 pulls in a
      24 hour window" was stated as an unconditional ceiling, not a ceiling
      that priority triggers get to ignore.
-  2. BASELINE — if it's been >= BASELINE_INTERVAL_HOURS (24) since the
-     last real pull (or there has never been one), pull now. This is the
-     floor cadence: "once every 24 hours" happens regardless of whether
-     anything changed.
+  2. BASELINE — if it's been >= BASELINE_INTERVAL_HOURS (24) less
+     BASELINE_GRACE_HOURS (1), so 23 hours, since the last real pull (or
+     there has never been one), pull now. This is the floor cadence:
+     "once every 24 hours" happens regardless of whether anything changed,
+     and the 1 hour grace lets a late scheduled tick take it.
   3. PRIORITY TRIGGER — if the baseline isn't due yet, but the cheap
      conditional check finds that at least one tracked repo actually
      changed since last checked, pull now anyway ("prompted for more").
@@ -120,6 +121,15 @@ BASELINE_GRACE_HOURS = 1
 def baseline_due_after():
     """How long after the last pull the baseline pull falls due."""
     return timedelta(hours=BASELINE_INTERVAL_HOURS - BASELINE_GRACE_HOURS)
+
+
+def _baseline_wording():
+    """The threshold as a message states it: the real due point, and how it
+    relates to the nominal baseline."""
+    due = BASELINE_INTERVAL_HOURS - BASELINE_GRACE_HOURS
+    return (f"{due}h, the {BASELINE_INTERVAL_HOURS}h baseline less "
+            f"{BASELINE_GRACE_HOURS}h grace for late ticks")
+
 
 ETAG_CACHE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "etag_cache.json")
 DECISION_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "scheduler_last_decision.json")
@@ -301,14 +311,14 @@ def decide(now=None, log_path=None, repos=None, etag_cache_path=None, change_che
 
         if changed_repos:
             detail["reason_detail"] = (
-                f"only {hours_since:.1f}h since the last pull (< {BASELINE_INTERVAL_HOURS}h "
-                f"baseline), but a change was detected on {len(changed_repos)} tracked "
+                f"only {hours_since:.1f}h since the last pull (< {_baseline_wording()}), "
+                f"but a change was detected on {len(changed_repos)} tracked "
                 f"repo(s) ({', '.join(changed_repos)}) and the cap allows one more pull."
             )
             return True, "priority_change_detected", detail
 
     detail["reason_detail"] = (
-        f"only {hours_since:.1f}h since the last pull (< {BASELINE_INTERVAL_HOURS}h baseline) "
+        f"only {hours_since:.1f}h since the last pull (< {_baseline_wording()}) "
         f"and no change detected (or no repos were given to check)."
     )
     return False, "not_due", detail

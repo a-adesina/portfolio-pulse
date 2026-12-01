@@ -115,6 +115,38 @@ class DecideTests(unittest.TestCase):
         self.assertFalse(should_pull)
         self.assertEqual(reason, "not_due")
 
+    def test_not_due_message_states_the_real_threshold(self):
+        # The due point is 23h (24h baseline less 1h grace). The message used
+        # to say "< 24h baseline", which a tick at 23.5h would contradict.
+        should_pull, reason, detail = self._decide(
+            [NOW - timedelta(hours=9)],
+            repos=["a/b"],
+            change_check_fn=lambda repo, cache: False,
+        )
+        self.assertEqual(reason, "not_due")
+        due = pulse_scheduler.BASELINE_INTERVAL_HOURS - pulse_scheduler.BASELINE_GRACE_HOURS
+        self.assertIn(f"< {due}h", detail["reason_detail"])
+        self.assertNotIn(f"< {pulse_scheduler.BASELINE_INTERVAL_HOURS}h baseline", detail["reason_detail"])
+
+    def test_priority_message_states_the_real_threshold(self):
+        should_pull, reason, detail = self._decide(
+            [NOW - timedelta(hours=2)],
+            repos=["a/b"],
+            change_check_fn=lambda repo, cache: True,
+        )
+        self.assertEqual(reason, "priority_change_detected")
+        due = pulse_scheduler.BASELINE_INTERVAL_HOURS - pulse_scheduler.BASELINE_GRACE_HOURS
+        self.assertIn(f"< {due}h", detail["reason_detail"])
+
+    def test_just_under_and_at_the_due_point(self):
+        due = pulse_scheduler.BASELINE_INTERVAL_HOURS - pulse_scheduler.BASELINE_GRACE_HOURS
+        under = self._decide([NOW - timedelta(hours=due, minutes=-1)], repos=["a/b"],
+                             change_check_fn=lambda repo, cache: False)
+        self.assertEqual(under[1], "not_due")
+        at = self._decide([NOW - timedelta(hours=due)], repos=["a/b"],
+                          change_check_fn=lambda repo, cache: False)
+        self.assertEqual(at[1], "baseline_due")
+
     def test_recent_pull_with_change_is_priority_trigger(self):
         should_pull, reason, detail = self._decide(
             [NOW - timedelta(hours=2)],
