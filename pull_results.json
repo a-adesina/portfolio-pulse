@@ -2,24 +2,24 @@
   {
     "repo": "tiangolo/fastapi",
     "default_branch": "master",
-    "last_commit_date": "2026-12-02T13:48:59Z",
+    "last_commit_date": "2026-12-03T16:55:21Z",
     "days_since_last_commit": 0,
     "stale": false,
     "ci_status": "success",
     "open_issues": 1,
     "tickets_opened_recent": 8,
     "tickets_closed_recent": 8,
-    "prs_merged_last_30d": 23,
+    "prs_merged_last_30d": 26,
     "open_issues_capped": false,
     "tickets_capped": true,
     "prs_merged_capped": true,
-    "open_issues_total_field_includes_prs": 46
+    "open_issues_total_field_includes_prs": 45
   },
   {
     "repo": "pallets/flask",
     "default_branch": "main",
     "last_commit_date": "2026-10-30T15:05:20Z",
-    "days_since_last_commit": 33,
+    "days_since_last_commit": 34,
     "stale": true,
     "ci_status": "success",
     "open_issues": 1,
@@ -35,23 +35,23 @@
     "repo": "psf/requests",
     "default_branch": "main",
     "last_commit_date": "2026-10-26T17:14:41Z",
-    "days_since_last_commit": 36,
+    "days_since_last_commit": 38,
     "stale": true,
     "ci_status": "success",
-    "open_issues": 49,
-    "tickets_opened_recent": 14,
+    "open_issues": 52,
+    "tickets_opened_recent": 17,
     "tickets_closed_recent": 2,
     "prs_merged_last_30d": 0,
     "open_issues_capped": true,
     "tickets_capped": false,
     "prs_merged_capped": false,
-    "open_issues_total_field_includes_prs": 259
+    "open_issues_total_field_includes_prs": 262
   },
   {
     "repo": "github/gitignore",
     "default_branch": "main",
     "last_commit_date": "2026-11-24T22:37:31Z",
-    "days_since_last_commit": 7,
+    "days_since_last_commit": 8,
     "stale": false,
     "ci_status": "success",
     "open_issues": 0,
@@ -61,22 +61,22 @@
     "open_issues_capped": false,
     "tickets_capped": false,
     "prs_merged_capped": true,
-    "open_issues_total_field_includes_prs": 19
+    "open_issues_total_field_includes_prs": 21
   },
   {
     "repo": "octocat/Hello-World",
     "default_branch": "master",
     "last_commit_date": "2012-03-06T23:06:50Z",
-    "days_since_last_commit": 5383,
+    "days_since_last_commit": 5384,
     "stale": true,
     "ci_status": "success",
-    "open_issues": 46,
-    "tickets_opened_recent": 39,
-    "tickets_closed_recent": 10,
+    "open_issues": 44,
+    "tickets_opened_recent": 36,
+    "tickets_closed_recent": 8,
     "prs_merged_last_30d": 0,
     "open_issues_capped": true,
     "tickets_capped": true,
     "prs_merged_capped": true,
-    "open_issues_total_field_includes_prs": 7612
+    "open_issues_total_field_includes_prs": 7616
   }
 ]
