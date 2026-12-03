@@ -29,8 +29,10 @@ The decision logic, in priority order, every time this runs:
   2. BASELINE — if it's been >= BASELINE_INTERVAL_HOURS (24) less
      BASELINE_GRACE_HOURS (1), so 23 hours, since the last real pull (or
      there has never been one), pull now. This is the floor cadence:
-     "once every 24 hours" happens regardless of whether anything changed,
-     and the 1 hour grace lets a late scheduled tick take it.
+          "once every 24 hours" happens regardless of whether anything changed,
+     and the 1 hour grace lets a late scheduled tick take it. The saved
+     commit SHAs are refreshed on this path too, before the pull, so the
+     next tick does not re-flag a commit the baseline pull already read.
   3. PRIORITY TRIGGER — if the baseline isn't due yet, but the cheap
      conditional check finds that at least one tracked repo actually
      changed since last checked, pull now anyway ("prompted for more").
@@ -264,6 +266,26 @@ def check_repo_changed(owner_repo, cache, get_fn=None):
     return sha != prior_sha
 
 
+def _run_change_checks(repos, etag_cache_path, change_check_fn):
+    """Run the commit-SHA check on each repo and save the cache. Returns
+    (changed, unknown, seen): repos reported changed, repos whose check
+    gave no usable answer, and repos whose saved SHA was read or updated."""
+    cache_path = etag_cache_path or ETAG_CACHE_PATH
+    cache = _load_etag_cache(cache_path)
+    check_fn = change_check_fn or check_repo_changed
+    changed, unknown, seen = [], [], []
+    for r in repos:
+        result = check_fn(r, cache)
+        if result is True:
+            changed.append(r)
+        elif result is None:
+            unknown.append(r)
+        if result is not None:
+            seen.append(r)
+    _save_etag_cache(cache, cache_path)
+    return changed, unknown, seen
+
+
 def decide(now=None, log_path=None, repos=None, etag_cache_path=None, change_check_fn=None):
     """The scheduling decision itself, pure enough to unit-test: given a
     point in time and the run history on disk, returns
@@ -300,25 +322,31 @@ def decide(now=None, log_path=None, repos=None, etag_cache_path=None, change_che
         detail["reason_detail"] = (
             "no prior pull on record" if last_pull is None else
             f"{(now - last_pull).total_seconds() / 3600:.1f}h since the last pull, "
-            f">= the {BASELINE_INTERVAL_HOURS}h baseline "
+                        f">= the {BASELINE_INTERVAL_HOURS}h baseline "
             f"(due from {BASELINE_INTERVAL_HOURS - BASELINE_GRACE_HOURS}h, allowing for late ticks)."
         )
+        # The pull that follows will read whatever commits exist now, so the
+        # saved commit SHAs must be brought up to date here. Without this a
+        # baseline pull left the cache at the last quiet tick, and the next
+        # tick flagged a commit the pull had already captured (2 Dec 2026
+        # 16:51Z). The check runs BEFORE the pull, so the cache can only be
+        # older than the pull's data, never newer: the worst case is one
+        # redundant early pull, never a change that goes unseen. A failure
+        # here must not stop the baseline pull.
+        if repos:
+            try:
+                _, _, seen = _run_change_checks(repos, etag_cache_path, change_check_fn)
+                detail["change_cache_refreshed"] = seen
+            except Exception as e:
+                detail["change_cache_refreshed"] = []
+                print(f"  ! Change cache not refreshed ({e.__class__.__name__}: {e}); "
+                      f"the baseline pull goes ahead.", file=sys.stderr)
         return True, "baseline_due", detail
 
     hours_since = (now - last_pull).total_seconds() / 3600
 
     if repos:
-        cache_path = etag_cache_path or ETAG_CACHE_PATH
-        cache = _load_etag_cache(cache_path)
-        check_fn = change_check_fn or check_repo_changed
-        changed_repos, unknown_repos = [], []
-        for r in repos:
-            result = check_fn(r, cache)
-            if result is True:
-                changed_repos.append(r)
-            elif result is None:
-                unknown_repos.append(r)
-        _save_etag_cache(cache, cache_path)
+        changed_repos, unknown_repos, _ = _run_change_checks(repos, etag_cache_path, change_check_fn)
         detail["changed_repos"] = changed_repos
         detail["unknown_repos"] = unknown_repos
 

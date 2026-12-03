@@ -294,13 +294,13 @@ which is also how a real, fourth-and-fifth finding turned up, a partial
 API failure could previously make a genuinely dead project silently
 report as active, and the live test suite itself had a quota-check race
 condition. Both fixed, both now regression-tested. That was 45 tests at
-the time. The suite is now 266: 264 pass and 2 live-network tests skip in
+the time. The suite is now 274: 272 pass and 2 live-network tests skip in
 the build sandbox, 0 fail (`TEST_REPORT.md`). The hosted runs before 28 Nov ran
 127 of them: the runner then loaded a fixed list of modules that left two
 out, so CI had not run the health and dashboard tests (`INCIDENT_LOG.md`
 addendum I). It now discovers every test file, and on 28 Nov a hosted job
 ran all 207 with none skipped (one job's log seen; all three Python versions
-were reported green). On 29 Nov the generated test report of the Python 3.12 job (18:12Z) showed all 230 run, 230 passed, none skipped; the other two versions were reported green, their reports not seen. On 30 Nov a hosted job's log line for the d1ce514 push showed all 250 run, none skipped (Python 3.12). On 1 Dec a hosted job's log line showed all 254 run, none skipped (Python 3.12). The 12 tests added since have not yet been seen on a hosted runner.
+were reported green). On 29 Nov the generated test report of the Python 3.12 job (18:12Z) showed all 230 run, 230 passed, none skipped; the other two versions were reported green, their reports not seen. On 30 Nov a hosted job's log line for the d1ce514 push showed all 250 run, none skipped (Python 3.12). On 1 Dec a hosted job's log line showed all 266 run, none skipped (Python 3.12). The 8 tests added since have not yet been seen on a hosted runner.
 
 **CI:** `.github/workflows/tests.yml` runs the suite on every push and
 PR across Python 3.10-3.12, using the Actions-provided token so the live
@@ -395,7 +395,7 @@ ETag changed with no new commit (26 Nov); the second is why the check now
 compares commit SHAs. Scheduled ticks have also not landed on the cron
 slots (00:00, 08:00, 16:00 UTC): from 27 Nov they have come twice a day, at
 about 05–06Z and 16–18Z, with none recorded at the 00:00 or 08:00 slots. The reason is not established. On 1 Dec 2026 the cron was changed to every 3 hours (`23 */3 * * *`) to give GitHub more chances a day, and the page now shows scheduled ticks recorded against ticks asked for; the new cron has not yet been observed running. The
-scheduler has 38 tests, network stubbed.
+scheduler has 46 tests, network stubbed.
 
 ## The project status dashboard
 

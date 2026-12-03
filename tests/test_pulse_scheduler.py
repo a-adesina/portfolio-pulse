@@ -147,6 +147,107 @@ class DecideTests(unittest.TestCase):
                           change_check_fn=lambda repo, cache: False)
         self.assertEqual(at[1], "baseline_due")
 
+    # --- the change cache is refreshed when the baseline pull is taken ---
+
+    @staticmethod
+    def _sha_check(sha_for):
+        """A change check built on the real comparison, with the fetch stubbed."""
+        return lambda repo, cache: pulse_scheduler.check_repo_changed(
+            repo, cache, get_fn=lambda r: (200, sha_for[r]))
+
+    def _cache(self):
+        with open(self._etag_path) as f:
+            return json.load(f)
+
+    def test_baseline_pull_refreshes_the_saved_commit_shas(self):
+        self._log_path = write_log([iso(NOW - timedelta(hours=30))])
+        self._etag_path = tempfile.NamedTemporaryFile(suffix=".json", delete=False).name
+        with open(self._etag_path, "w") as f:
+            json.dump({"sha:a/b": "old"}, f)
+        should_pull, reason, detail = pulse_scheduler.decide(
+            now=NOW, log_path=self._log_path, etag_cache_path=self._etag_path,
+            repos=["a/b"], change_check_fn=self._sha_check({"a/b": "new"}))
+        self.assertEqual(reason, "baseline_due")
+        self.assertEqual(self._cache()["sha:a/b"], "new")
+        self.assertEqual(detail["change_cache_refreshed"], ["a/b"])
+
+    def test_a_commit_the_baseline_pull_already_read_is_not_flagged_next_tick(self):
+        # The 2 Dec 2026 case: a commit landed, a baseline pull read it, and
+        # the next tick flagged it as new and pulled again.
+        self._log_path = write_log([iso(NOW - timedelta(hours=40))])
+        self._etag_path = tempfile.NamedTemporaryFile(suffix=".json", delete=False).name
+        with open(self._etag_path, "w") as f:
+            json.dump({"sha:a/b": "old"}, f)
+        check = self._sha_check({"a/b": "new"})
+        first = pulse_scheduler.decide(now=NOW, log_path=self._log_path,
+                                       etag_cache_path=self._etag_path, repos=["a/b"], change_check_fn=check)
+        self.assertEqual(first[1], "baseline_due")
+        os.remove(self._log_path)
+        self._log_path = write_log([iso(NOW - timedelta(hours=40)), iso(NOW)])  # the pull ran
+        second = pulse_scheduler.decide(now=NOW + timedelta(hours=3), log_path=self._log_path,
+                                        etag_cache_path=self._etag_path, repos=["a/b"], change_check_fn=check)
+        self.assertEqual(second[1], "not_due")
+        self.assertEqual(second[2]["changed_repos"], [])
+
+    def test_a_commit_after_the_baseline_check_is_still_caught(self):
+        self._log_path = write_log([iso(NOW - timedelta(hours=40))])
+        self._etag_path = tempfile.NamedTemporaryFile(suffix=".json", delete=False).name
+        with open(self._etag_path, "w") as f:
+            json.dump({"sha:a/b": "old"}, f)
+        pulse_scheduler.decide(now=NOW, log_path=self._log_path, etag_cache_path=self._etag_path,
+                               repos=["a/b"], change_check_fn=self._sha_check({"a/b": "new"}))
+        os.remove(self._log_path)
+        self._log_path = write_log([iso(NOW - timedelta(hours=40)), iso(NOW)])
+        later = pulse_scheduler.decide(now=NOW + timedelta(hours=3), log_path=self._log_path,
+                                       etag_cache_path=self._etag_path, repos=["a/b"],
+                                       change_check_fn=self._sha_check({"a/b": "newer"}))
+        self.assertEqual(later[1], "priority_change_detected")
+        self.assertEqual(later[2]["changed_repos"], ["a/b"])
+
+    def test_baseline_ignores_what_the_refresh_found_changed(self):
+        # The refresh is bookkeeping: it never changes why a pull is happening.
+        should_pull, reason, detail = self._decide(
+            [NOW - timedelta(hours=30)], repos=["a/b"], change_check_fn=lambda repo, cache: True)
+        self.assertEqual(reason, "baseline_due")
+        self.assertNotIn("changed_repos", detail)
+
+    def test_an_unknown_check_at_baseline_leaves_the_cache_alone(self):
+        self._log_path = write_log([iso(NOW - timedelta(hours=30))])
+        self._etag_path = tempfile.NamedTemporaryFile(suffix=".json", delete=False).name
+        with open(self._etag_path, "w") as f:
+            json.dump({"sha:a/b": "old"}, f)
+        failing = lambda repo, cache: pulse_scheduler.check_repo_changed(repo, cache, get_fn=lambda r: (500, None))
+        should_pull, reason, detail = pulse_scheduler.decide(
+            now=NOW, log_path=self._log_path, etag_cache_path=self._etag_path,
+            repos=["a/b"], change_check_fn=failing)
+        self.assertEqual(reason, "baseline_due")
+        self.assertEqual(self._cache()["sha:a/b"], "old")
+        self.assertEqual(detail["change_cache_refreshed"], [])
+
+    def test_a_failing_refresh_never_stops_the_baseline_pull(self):
+        def boom(repo, cache):
+            raise RuntimeError("network down")
+        should_pull, reason, detail = self._decide(
+            [NOW - timedelta(hours=30)], repos=["a/b"], change_check_fn=boom)
+        self.assertTrue(should_pull)
+        self.assertEqual(reason, "baseline_due")
+        self.assertEqual(detail["change_cache_refreshed"], [])
+
+    def test_a_pull_blocked_by_the_cap_does_not_refresh_the_cache(self):
+        # If the cap stops the pull, the change must stay flagged for a later tick.
+        calls = []
+        times = [NOW - timedelta(hours=h) for h in (1, 3, 5)]
+        should_pull, reason, detail = self._decide(
+            times, repos=["a/b"], change_check_fn=lambda repo, cache: calls.append(repo))
+        self.assertEqual(reason, "cap_reached")
+        self.assertEqual(calls, [])
+        self.assertNotIn("change_cache_refreshed", detail)
+
+    def test_no_repos_means_no_refresh(self):
+        should_pull, reason, detail = self._decide([NOW - timedelta(hours=30)])
+        self.assertEqual(reason, "baseline_due")
+        self.assertNotIn("change_cache_refreshed", detail)
+
     def test_recent_pull_with_change_is_priority_trigger(self):
         should_pull, reason, detail = self._decide(
             [NOW - timedelta(hours=2)],
