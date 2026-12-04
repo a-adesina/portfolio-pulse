@@ -86,3 +86,11 @@
 {"ts": "2026-12-03T19:34:31Z", "run_id": "133758264d78", "event": "repo_pull_succeeded", "repo": "github/gitignore", "stale": false, "ci_status": "success", "days_since_commit": 8, "open_issues": 0}
 {"ts": "2026-12-03T19:34:35Z", "run_id": "133758264d78", "event": "repo_pull_succeeded", "repo": "octocat/Hello-World", "stale": true, "ci_status": "success", "days_since_commit": 5384, "open_issues": 44}
 {"ts": "2026-12-03T19:34:35Z", "run_id": "133758264d78", "event": "run_finished", "repo": null, "succeeded": 5, "attempted": 5}
+{"ts": "2026-12-04T10:41:16Z", "run_id": "712b2bcd05fb", "event": "scheduler_decision", "repo": null, "should_pull": true, "reason": "priority_change_detected", "checked_at": "2026-12-04T10:41:15Z", "pulls_in_last_24h": 1, "cap": 3, "last_pull_at": "2026-12-03T19:34:14Z", "changed_repos": ["psf/requests"], "unknown_repos": [], "reason_detail": "only 15.1h since the last pull (< 23h, the 24h baseline less 1h grace for late ticks), but a change was detected on 1 tracked repo(s) (psf/requests) and the cap allows one more pull.", "trigger": "schedule"}
+{"ts": "2026-12-04T10:41:16Z", "run_id": "76468d6bb585", "event": "run_started", "repo": null, "tracked_repo_count": 5}
+{"ts": "2026-12-04T10:41:21Z", "run_id": "76468d6bb585", "event": "repo_pull_succeeded", "repo": "tiangolo/fastapi", "stale": false, "ci_status": "success", "days_since_commit": 0, "open_issues": 1}
+{"ts": "2026-12-04T10:41:24Z", "run_id": "76468d6bb585", "event": "repo_pull_succeeded", "repo": "pallets/flask", "stale": true, "ci_status": "success", "days_since_commit": 34, "open_issues": 1}
+{"ts": "2026-12-04T10:41:28Z", "run_id": "76468d6bb585", "event": "repo_pull_succeeded", "repo": "psf/requests", "stale": false, "ci_status": "success", "days_since_commit": 0, "open_issues": 52}
+{"ts": "2026-12-04T10:41:31Z", "run_id": "76468d6bb585", "event": "repo_pull_succeeded", "repo": "github/gitignore", "stale": false, "ci_status": "success", "days_since_commit": 9, "open_issues": 0}
+{"ts": "2026-12-04T10:41:35Z", "run_id": "76468d6bb585", "event": "repo_pull_succeeded", "repo": "octocat/Hello-World", "stale": true, "ci_status": "success", "days_since_commit": 5385, "open_issues": 42}
+{"ts": "2026-12-04T10:41:35Z", "run_id": "76468d6bb585", "event": "run_finished", "repo": null, "succeeded": 5, "attempted": 5}

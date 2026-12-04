@@ -9,11 +9,11 @@
     "open_issues": 1,
     "tickets_opened_recent": 8,
     "tickets_closed_recent": 8,
-    "prs_merged_last_30d": 26,
+    "prs_merged_last_30d": 25,
     "open_issues_capped": false,
     "tickets_capped": true,
     "prs_merged_capped": true,
-    "open_issues_total_field_includes_prs": 45
+    "open_issues_total_field_includes_prs": 44
   },
   {
     "repo": "pallets/flask",
@@ -34,24 +34,24 @@
   {
     "repo": "psf/requests",
     "default_branch": "main",
-    "last_commit_date": "2026-10-26T17:14:41Z",
-    "days_since_last_commit": 38,
-    "stale": true,
+    "last_commit_date": "2026-12-03T22:56:05Z",
+    "days_since_last_commit": 0,
+    "stale": false,
     "ci_status": "success",
     "open_issues": 52,
     "tickets_opened_recent": 17,
     "tickets_closed_recent": 2,
-    "prs_merged_last_30d": 0,
+    "prs_merged_last_30d": 1,
     "open_issues_capped": true,
     "tickets_capped": false,
     "prs_merged_capped": false,
-    "open_issues_total_field_includes_prs": 262
+    "open_issues_total_field_includes_prs": 261
   },
   {
     "repo": "github/gitignore",
     "default_branch": "main",
     "last_commit_date": "2026-11-24T22:37:31Z",
-    "days_since_last_commit": 8,
+    "days_since_last_commit": 9,
     "stale": false,
     "ci_status": "success",
     "open_issues": 0,
@@ -61,22 +61,22 @@
     "open_issues_capped": false,
     "tickets_capped": false,
     "prs_merged_capped": true,
-    "open_issues_total_field_includes_prs": 21
+    "open_issues_total_field_includes_prs": 22
   },
   {
     "repo": "octocat/Hello-World",
     "default_branch": "master",
     "last_commit_date": "2012-03-06T23:06:50Z",
-    "days_since_last_commit": 5384,
+    "days_since_last_commit": 5385,
     "stale": true,
     "ci_status": "success",
-    "open_issues": 44,
-    "tickets_opened_recent": 36,
-    "tickets_closed_recent": 8,
+    "open_issues": 42,
+    "tickets_opened_recent": 37,
+    "tickets_closed_recent": 7,
     "prs_merged_last_30d": 0,
     "open_issues_capped": true,
     "tickets_capped": true,
     "prs_merged_capped": true,
-    "open_issues_total_field_includes_prs": 7616
+    "open_issues_total_field_includes_prs": 7622
   }
 ]
