@@ -82,11 +82,11 @@ values saved under earlier schemes are ignored and every repo gets one
 first observation (recorded, never reported as a change). The cache file
 is still named `etag_cache.json`; it now holds commit SHAs, and the name
 was kept so the workflow's persist step did not need to change.
-Not yet observed live with this version: a quiet tick that correctly
-reports "no change" for all five repos. The decision log
+Observed live with this version: seven quiet ticks that correctly
+reported "no change" for all five repos (26 Nov to 1 Dec), and an early
+pull on a real commit (4 Dec 10:41Z). The decision log
 (`scheduler_last_decision.json` and the `scheduler_decision` events)
-records which repos were seen as changed on every tick, so the next
-ticks will show whether it behaves as intended.
+records which repos were seen as changed on every tick.
 
 Usage:
     python3 pulse_scheduler.py

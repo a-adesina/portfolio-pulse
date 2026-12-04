@@ -300,7 +300,7 @@ the build sandbox, 0 fail (`TEST_REPORT.md`). The hosted runs before 28 Nov ran
 out, so CI had not run the health and dashboard tests (`INCIDENT_LOG.md`
 addendum I). It now discovers every test file, and on 28 Nov a hosted job
 ran all 207 with none skipped (one job's log seen; all three Python versions
-were reported green). On 29 Nov the generated test report of the Python 3.12 job (18:12Z) showed all 230 run, 230 passed, none skipped; the other two versions were reported green, their reports not seen. On 30 Nov a hosted job's log line for the d1ce514 push showed all 250 run, none skipped (Python 3.12). On 1 Dec a hosted job's log line showed all 266 run, none skipped (Python 3.12). The 8 tests added since have not yet been seen on a hosted runner.
+were reported green). On 29 Nov the generated test report of the Python 3.12 job (18:12Z) showed all 230 run, 230 passed, none skipped; the other two versions were reported green, their reports not seen. On 30 Nov a hosted job's log line for the d1ce514 push showed all 250 run, none skipped (Python 3.12). On 1 Dec a hosted job's log line showed all 266 run, none skipped (Python 3.12, `Ran 266 tests in 12.198s OK`). On 3 Dec a hosted job's log line showed all 274 run, none skipped (Python 3.12, `Ran 274 tests in 13.622s OK`), so every test now in the suite has run on a hosted runner. The Python 3.10 and 3.11 jobs were reported green on those pushes; their output was not seen.
 
 **CI:** `.github/workflows/tests.yml` runs the suite on every push and
 PR across Python 3.10-3.12, using the Actions-provided token so the live
@@ -341,15 +341,15 @@ wrong:
   agent path, Tier 4 on the data path, not yet a clean Tier 4. Includes
   "Path to a clean Tier 4," "Path to Tier 5," and an explanation of why
   Tier 6 isn't reachable by a solo project at all.
-- **`INCIDENT_LOG.md`** is the defect history: eleven real bugs caught by
+- **`INCIDENT_LOG.md`** is the defect history: twelve real bugs caught by
   actually running something (six at build time, numbered #1 to #6,
-  four in the first hosted days, lettered A, B, D and F, and one on
-  30 Nov, J), each with a fix and
-  a permanent regression test. Eight further gaps found by reading or
+  four in the first hosted days, lettered A, B, D and F, one on
+  30 Nov, J, and one on a real tick on 2 Dec, M), each with a fix and
+  a permanent regression test. Nine further gaps found by reading or
   reasoning are recorded separately and not counted.
 - **`OPERATIONAL_INCIDENTS.md`** is kept separate from the build-time log:
-  incidents that happen once this runs unattended. It has two entries, both
-  found by the owner reading the scheduler's decision log, not by an alert.
+  incidents that happen once this runs unattended. It has four entries (OP-1
+  to OP-4), all found by reading the scheduler's decision log, not by an alert.
   Conflating the two files would overclaim what either one is.
 
 Also added toward Tier 5: `pulse_log.py` (structured run/repo logging),
@@ -372,29 +372,35 @@ Without that, every scheduled run would start from an empty log and decide
 "pull" by default, silently defeating the cadence. Every decision records
 what triggered the run (`schedule`, `workflow_dispatch`, `local`).
 
-**What has been observed, as of 29 Nov 2026, and what has not:**
+**What has been observed, as of 4 Dec 2026, and what has not:**
 
 | Observed in the hosted repository | Not yet observed |
 |---|---|
-| Tests green on Python 3.10, 3.11, 3.12; the full 230 ran in the Python 3.12 job (29 Nov, report seen), and all 250 ran in a hosted job with none skipped (30 Nov, one log line seen, Python 3.12) | A real commit causing an early pull (unit-tested only) |
-| 5 of 5 tracked repos pulled live; state persisting between separate runs | `pulse_alert.py` firing, or a webhook delivering |
-| A manual run deciding `baseline_due` correctly after 27.4h | A live model running `agent_client.py` |
-| Five quiet ticks under the SHA check, no false changes | Whether the 28 Nov counts hit the page limit (not recorded; recorded from 29 Nov) |
-| Two scheduled ticks performing the baseline pull (28 Nov 16:35Z at 29.8h and 29 Nov 16:42Z at 24.1h, `"trigger": "schedule"`, 5 of 5 repos each) | The 30 Nov changes on a hosted runner: cron at minute 23, baseline due from 23h, commit-only verifier clone |
-| Ticks arriving twice a day, not three times (OP-3) | The GitHub App token path (needs a private deployment) |
-| The CI-built dashboard from that pull, matching a regeneration from the committed data | Weeks of unattended running |
+| Tests green on Python 3.10, 3.11, 3.12; in the Python 3.12 job all 230 (29 Nov, report seen), 250 (30 Nov), 266 (1 Dec) and 274 (3 Dec) ran with none skipped (log lines seen from 30 Nov); the 3.10 and 3.11 output was not seen | `pulse_alert.py` firing, or a webhook delivering |
+| 5 of 5 tracked repos pulled live; state persisting between separate runs | A live model running `agent_client.py` |
+| Manual runs deciding `baseline_due` correctly (27 Nov 10:49Z at 27.4h, 30 Nov 21:52Z at 29.2h, 2 Dec 13:58Z at 40.1h) | Whether the 28 Nov counts hit the page limit (not recorded; recorded from 29 Nov) |
+| Seven quiet ticks under the SHA check, no false changes (26 Nov 18:04Z, 27 Nov 06:27Z and 17:48Z, 28 Nov 06:02Z, 29 Nov 05:19Z, 30 Nov 05:53Z, 1 Dec 07:02Z) | The GitHub App token path (needs a private deployment) |
+| Three scheduled ticks performing the baseline pull (28 Nov 16:35Z at 29.8h, 29 Nov 16:42Z at 24.1h, 3 Dec 19:34Z at 26.7h, `"trigger": "schedule"`, 5 of 5 repos each) | Weeks of unattended running |
+| The first early pull on a real commit: 4 Dec 10:41Z, `psf/requests` (newest commit 3 Dec 22:56Z, recorded as 26 Oct before), 15.1h after the last pull, 5 of 5 repos pulled | Ticks arriving as often as the cron asks (3 scheduled ticks in 2.8 days against 22 slots on the 3-hourly cron; OP-3) |
+| The commit-only verifier on a hosted runner: the 2 Dec 13:58Z and 16:51Z reports each matched all five last-commit dates | The cache refresh at baseline over more than two ticks (first seen 3 Dec 19:34Z and 4 Dec 10:41Z) |
+| The CI-built dashboard of the 28 Nov pull, matching a regeneration from the committed data except for the generation timestamps; the 29 Nov page showed the page-limit flags recorded live | |
 
 An independent git-based check matched all five last-commit dates on that
 pull. It covers commit dates only; nothing independent checks the issue,
 ticket, CI-status or merged-PR counts.
 
-Two things went wrong on the way, both visible in the log and kept on the
+Three things went wrong on the way, all visible in the log and kept on the
 dashboard on purpose: an early pull because the first check of each repo
-was read as a change (25 Nov), and an early pull because the commit-list
-ETag changed with no new commit (26 Nov); the second is why the check now
-compares commit SHAs. Scheduled ticks have also not landed on the cron
-slots (00:00, 08:00, 16:00 UTC): from 27 Nov they have come twice a day, at
-about 05–06Z and 16–18Z, with none recorded at the 00:00 or 08:00 slots. The reason is not established. On 1 Dec 2026 the cron was changed to every 3 hours (`23 */3 * * *`) to give GitHub more chances a day, and the page now shows scheduled ticks recorded against ticks asked for; the new cron has not yet been observed running. The
+was read as a change (25 Nov), an early pull because the commit-list
+ETag changed with no new commit (26 Nov; the second is why the check now
+compares commit SHAs), and a redundant early pull on 2 Dec at 16:51Z because
+a baseline pull had read fastapi's new commit without saving its SHA, so the
+next tick flagged it again (fixed on 3 Dec; a baseline pull now refreshes the
+saved SHAs). Scheduled ticks have also not landed on the cron
+slots (00:00, 08:00, 16:00 UTC): from 28 Nov to the cron change they came
+about twice a day (6 ticks in 12 slots, 35 min to 6h39m after a slot), with
+none recorded at some slots. A slot with no tick may have been late, not
+dropped: the 1 Dec 07:02Z tick can only belong to the 00:23Z slot. On 1 Dec 2026 (18:29Z) the cron was changed to every 3 hours (`23 */3 * * *`) to give GitHub more chances a day, and the page now shows scheduled ticks recorded against ticks asked for. As of 13:13Z on 4 Dec that cron had 22 slots and 3 scheduled ticks (2 Dec 16:51Z, 3 Dec 19:34Z, 4 Dec 10:41Z), 1h11m to 1h28m after the nearest earlier slot. The denser cron did not bring proportionally more ticks, and the reason is not established. The
 scheduler has 46 tests, network stubbed.
 
 ## The project status dashboard

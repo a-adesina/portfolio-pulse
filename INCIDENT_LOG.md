@@ -176,14 +176,15 @@ uses these figures:
 | By running something, before the project was hosted | #1 to #6 | 6 |
 | By running something, in the first hosted days (25 to 27 Nov 2026) | A, B, D, F | 4 |
 | By running something, preparing the private deployment (30 Nov 2026) | J | 1 |
-| **Total found by running** | | **11** |
-| By reading or reasoning, not by the failure occurring (kept apart, not counted above) | C, E, G, H, I, K here; the install-step and state-persistence gaps in `SOW.md` criteria 9 and 10 | 8 |
+| By running something, on a real scheduled tick (2 Dec 2026) | M | 1 |
+| **Total found by running** | | **12** |
+| By reading or reasoning, not by the failure occurring (kept apart, not counted above) | C, E, G, H, I, K, L here; the install-step and state-persistence gaps in `SOW.md` criteria 9 and 10 | 9 |
 
 Part A is a test-suite defect. Parts B and D are defects in
 `pulse_scheduler.py` that a hosted run exposed. Part C is a design flaw
 found by reasoning. Part E is a workflow defect found by reading and
 reproduced locally. Part G is a test-diagnostic defect found by reading
-the helper after a report misstated its own cause. Part H is a data-presentation defect found by reading the first CI-built dashboard against the code and the stored pull record, and found incomplete after the first fix when the second CI-built dashboard was read. Part I is a test-runner defect found by comparing what the runner loaded with the test files on disk. Parts A and F are test-suite defects. Each of A, B, D and F has a permanent regression test (for A, a corrected test).
+the helper after a report misstated its own cause. Part H is a data-presentation defect found by reading the first CI-built dashboard against the code and the stored pull record, and found incomplete after the first fix when the second CI-built dashboard was read. Part I is a test-runner defect found by comparing what the runner loaded with the test files on disk. Parts A and F are test-suite defects. Part K is a scheduler design flaw found by reading the run log, and part L a wording defect found by reading the page and the scheduler's messages against the rule. Part M is a scheduler defect found on a real tick: a commit that a baseline pull had already read was flagged again. Each of A, B, D, F and M has a permanent regression test (for A, a corrected test).
 
 ### A. The live CI test (test-suite defect)
 
@@ -492,18 +493,91 @@ the helper after a report misstated its own cause. Part H is a data-presentation
 - **Still open:** nothing outside the job checks that ticks are arriving.
   A dead-man's check (an external monitor expecting a ping every tick) is
   the remedy; not built.
+- **Follow-up, 1 to 4 Dec 2026:** a tick cannot be tied to a slot. The
+  1 Dec 07:02Z tick can only belong to the 00:23Z slot of the old cron,
+  which makes it 6h39m late, so a slot with no decision may have been
+  late, not skipped, and the count of silent slots is an upper bound on
+  drops. The cron was changed to `23 */3 * * *` (committed 1 Dec
+  18:29Z). From the 21:23Z slot on 1 Dec to the 12:23Z slot on 4 Dec there
+  were 22 slots; as of 13:13Z on 4 Dec three scheduled ticks had been
+  recorded (2 Dec 16:51Z, 3 Dec 19:34Z, 4 Dec 10:41Z), 1h11m to 1h28m after
+  the nearest earlier slot, and none for the 12:23Z slot. In the 3.8 days
+  from 28 Nov 00:00Z to the cron change, the old cron had 12 slots and 6
+  scheduled ticks. The denser cron did not produce proportionally more
+  ticks. The cause is not established. See `OPERATIONAL_INCIDENTS.md` OP-3.
 - **Not counted among those found by running:** reasoned from the log; no
   pull was actually missed.
 
 ---
 
+### L. The page and the scheduler's messages said 24h while the baseline was due at 23h (wording defect, found by reading)
+
+- **What was seen (1 Dec 2026):** since the 30 Nov change the baseline is
+  due 23 hours after the last pull (24h less a 1h grace). The decision
+  messages for `not_due` and priority pulls, and the dashboard's cadence
+  line, still said 24h, so a pull at 23.5h would have read as breaking the
+  stated rule.
+- **Why it matters:** the decisions themselves were right; the stated
+  threshold was not the real one. A reader checking a decision against the
+  page would have found a mismatch.
+- **How it was found:** reading the messages and the page against
+  `baseline_due_after()`.
+- **Fix:** one function, `_baseline_wording()`, supplies the threshold text
+  ("23h, the 24h baseline less 1h grace for late ticks"), and the page
+  says the baseline is due 23 hours after the last pull. Tests:
+  `test_not_due_message_states_the_real_threshold`,
+  `test_priority_message_states_the_real_threshold`,
+  `test_cadence_statement_agrees_with_the_due_time_shown`.
+- **Not counted among those found by running:** nothing was decided wrongly.
+
+---
+
+### M. A baseline pull did not refresh the saved commit SHAs, so the next tick flagged a commit it had already read (scheduler defect, found by running)
+
+- **What was seen (2 Dec 2026):** a manual baseline pull at 13:58Z read
+  fastapi's newest commit (made at 13:48:59Z that day). The saved SHA in
+  `etag_cache.json` stayed at the old value (`05e6df7`). The scheduled tick
+  at 16:51Z, 2h53m later, saw a different SHA, decided
+  `priority_change_detected` for fastapi and pulled again. The pull was
+  redundant: its data had already been read. It used one of the three
+  pulls allowed in 24h. The saved SHA only then moved to `0f7b6fd`.
+- **Why:** only the priority branch saved the cache. A baseline pull, scheduled
+  or manual, read the data without updating what the next tick compares
+  against, so any repo that committed between two baseline pulls was
+  flagged once more at the next tick. The cap bounds the cost; it does not
+  prevent it.
+- **How it was found:** reading the 16:51Z decision against the 13:58Z
+  pull, then confirmed in the committed `etag_cache.json` and
+  `pull_results.json` of commits `66c6f13` and `bc9324f`. No alert fired:
+  the run succeeded.
+- **Fix (`b554456`, 3 Dec):** the baseline branch now runs the change checks
+  and saves the cache before it returns (`_run_change_checks`). A pull
+  blocked by the cap does not refresh, so a change stays flagged for a
+  later tick. A failed refresh is recorded (`change_cache_refreshed: []`)
+  and never blocks the pull. Eight tests, among them
+  `test_baseline_pull_refreshes_the_saved_commit_shas`,
+  `test_a_commit_the_baseline_pull_already_read_is_not_flagged_next_tick`,
+  `test_a_commit_after_the_baseline_check_is_still_caught` and
+  `test_a_pull_blocked_by_the_cap_does_not_refresh_the_cache`.
+- **Observed after the fix:** the 3 Dec 19:34:14Z baseline decision listed
+  all five repos in `change_cache_refreshed`, and fastapi's saved SHA moved
+  to `8e36534` in that run. At 10:41Z on 4 Dec the next tick flagged only
+  `psf/requests` (a new commit of 3 Dec 22:56Z) and did not re-flag fastapi,
+  whose 3 Dec 16:55Z commit the baseline pull had read. One observation
+  each, not a track record.
+- **Still open:** a successful run that was decided wrongly raises no alert
+  (`OPERATIONAL_INCIDENTS.md` OP-4).
+
+---
+
 ## What this log is, and isn't
 
-Eleven real defects across this build, its first hosted days and the
-private-deployment preparation (six before hosting, four in the first
-hosted days, one on 30 Nov), zero of them hypothetical, each closed
-with a fix and a permanent regression test. Eight further gaps found by
-reading or reasoning are recorded separately and not counted. This is not evidence
+Twelve real defects across this build, its first hosted days, the
+private-deployment preparation and the first scheduled ticks after it
+(six before hosting, four in the first hosted days, one on 30 Nov, one on
+2 Dec), zero of them hypothetical, each closed with a fix and a permanent
+regression test. Nine further gaps found by reading or reasoning are
+recorded separately and not counted. This is not evidence
 that the system is now defect-free — `GAP_ANALYSIS.md` names a long list
 of things that have never been exercised at all (concurrency, real
 scale, a live model actually calling these tools, a real alert firing). It is

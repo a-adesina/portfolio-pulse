@@ -10,19 +10,20 @@ bugs before shipping it"; this file is "this ran for real, unsupervised,
 and here's what happened when it did." Different claims, kept in
 different files on purpose.
 
-**Current status: two entries, from the first hosted days.** The file
+**Current status: four entries, from the first hosted days (25 Nov to 4 Dec 2026).** The file
 was created empty, and stayed empty until the project was hosted in a
 public GitHub repository (25 Nov 2026) and its scheduler had run on real
-ticks. Both entries below were found by the owner reading the scheduler's
-decision log, not by an alert, and no alert fired for either. That is
+ticks. All four entries below were found by reading the scheduler's
+decision log (for the last, with the committed state files), not by an alert,
+and no alert fired for any of them. That is
 itself a finding: `pulse_alert.py` watches for crashed, failed and
 repeatedly degraded runs, and a run that pulls when it should not have is
 none of those. No new alert condition has been added for it. The dashboard's
 run record now shows the decision history, which makes the pattern visible
 to anyone looking, not alerted on.
 
-Both entries have a fuller build-side account in `INCIDENT_LOG.md`
-(addendum parts B and D), which is where the fix and its tests are
+Each entry has a fuller build-side account in `INCIDENT_LOG.md`
+(addendum parts B, D, K and M, for OP-1 to OP-4), which is where the fix and its tests are
 described. Nothing was backfilled: each entry below is tied to a
 timestamped decision in `pulse_run_log.jsonl`.
 
@@ -68,11 +69,11 @@ repeat.
   commit visible in the pulled data. The reason the ETag changed was not
   established. See `INCIDENT_LOG.md` part D.
 - **Fix and test:** the check now compares the newest commit SHA instead
-  of the ETag. Regression tests added. Five quiet ticks have followed with no false changes (2026-11-26 18:04Z, 2026-11-27 06:27Z and 17:48Z, 2026-11-28 06:02Z, 2026-11-29 05:19Z).
+  of the ETag. Regression tests added. Seven quiet ticks followed with no false changes (2026-11-26 18:04Z, 2026-11-27 06:27Z and 17:48Z, 2026-11-28 06:02Z, 2026-11-29 05:19Z, 2026-11-30 05:53Z, 2026-12-01 07:02Z).
 - **Alert or monitoring change:** none. A decision-history view was added
   to the dashboard.
 
-### OP-3. Two ticks a day instead of three, and a baseline that drifted later each day (25 to 30 Nov 2026)
+### OP-3. Two ticks a day instead of three, and a baseline that drifted later each day (25 Nov to 4 Dec 2026)
 
 - **What happened:** against a `0 */8 * * *` cron, decisions were logged at
   17:48, 06:02, 16:35, 05:19, 16:42 and 05:53 UTC: two a day, 35 min to
@@ -88,5 +89,52 @@ repeat.
   established. See `INCIDENT_LOG.md` part K.
 - **Fix and test:** cron moved to minute 23; baseline due from 23h. Three
   regression tests.
+- **What followed (to 13:13Z on 4 Dec):** a slot with no decision may be
+  late, not dropped: the 1 Dec 07:02Z tick can only belong to the 00:23Z
+  slot, 6h39m earlier, so the silent slots are an upper bound on drops. The
+  cron was changed to every 3 hours on 1 Dec (committed 18:29Z). Scheduled
+  ticks recorded per UTC day, with the cron change on 1 Dec at 18:29Z:
+
+  | Day | Scheduled ticks (UTC) |
+  |---|---|
+  | 28 Nov | 06:02, 16:35 |
+  | 29 Nov | 05:19, 16:42 |
+  | 30 Nov | 05:53 |
+  | 1 Dec | 07:02 |
+  | 2 Dec | 16:51 |
+  | 3 Dec | 19:34 |
+  | 4 Dec (to 13:13Z) | 10:41 |
+
+  From 28 Nov 00:00Z to the change the old cron had 12 slots and 6 scheduled
+  ticks. After it, 22 slots (21:23Z on 1 Dec to 12:23Z on 4 Dec) produced 3,
+  1h11m to 1h28m after the nearest earlier slot, none for the 12:23Z slot as
+  of 13:13Z. The denser cron did not bring proportionally more ticks. The two
+  readings set down beforehand, clearly more ticks or none in 48 hours, were
+  neither met. No pattern and no cause is claimed. The owner chose to keep
+  GitHub's schedule and run the baseline by hand meanwhile (manual pull
+  2 Dec 13:58Z).
 - **Alert or monitoring change:** none yet. An external check that expects a
-  ping every tick is the gap this exposed.
+  ping every tick is the gap this exposed; it has not been built. The dashboard
+  now shows scheduled ticks recorded against ticks asked for, read at the
+  latest pull. The "of 8 asked for" is the steady-state figure for a 3-hourly
+  cron; a window that reaches back before the change on 1 Dec 18:29Z asked
+  for fewer, so the 2 Dec 16:51Z page overstated what was asked.
+
+### OP-4. A redundant early pull because a baseline pull left the saved commit SHAs stale (2026-12-02 16:51Z)
+
+- **What happened:** the owner ran a baseline pull by hand at 13:58Z. At 16:51Z a
+  scheduled tick decided `priority_change_detected` for `tiangolo/fastapi`
+  and pulled again, 2h53m after a pull that had already read that repo's
+  newest commit (made 13:48:59Z). One pull of the three allowed in 24h was
+  spent on data already read.
+- **How it was found:** reading the decision against the earlier pull, then
+  the committed `etag_cache.json` and `pull_results.json` (commits
+  `66c6f13`, `bc9324f`). No alert fired; the run succeeded.
+- **Cause:** only the priority branch saved the commit SHAs the next tick
+  compares against; a baseline pull did not. See `INCIDENT_LOG.md` part M.
+- **Fix and test:** the baseline branch now refreshes the saved SHAs
+  (`b554456`); eight tests. First observed working on 3 Dec 19:34Z, when the
+  decision listed all five repos as refreshed, and on 4 Dec 10:41Z, when the
+  next tick did not re-flag fastapi.
+- **Alert or monitoring change:** none. A successful run that was decided
+  wrongly is still not an alert condition.

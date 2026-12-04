@@ -350,14 +350,14 @@ but had not been observed deciding correctly across real hosted ticks.
 That observation began on 25 Nov 2026 and is reported in §10, including
 the two places where the observation showed the scheduler deciding wrongly.
 
-## 10. Progress: the first hosted days (25 to 29 Nov 2026)
+## 10. Progress: the first hosted days (25 Nov to 4 Dec 2026)
 
 The project was published to a public GitHub repository and the
 `unattended-pull` job ran on real ticks. This section records what was
 observed, what went wrong, and what is still unobserved, in the same
 three-way split used elsewhere in this project. The count of defects found
-is reconciled in `INCIDENT_LOG.md` and quoted here: eleven found by running
-(six before hosting, four after, one on 30 Nov) and eight found by reading or
+is reconciled in `INCIDENT_LOG.md` and quoted here: twelve found by running
+(six before hosting, four after, one on 30 Nov, one on 2 Dec) and nine found by reading or
 reasoning.
 
 **Observed, in the hosted environment:**
@@ -372,15 +372,18 @@ reasoning.
   after every tick.
 - A manual run on 27 Nov at 10:49Z correctly deciding `baseline_due`
   after 27.4 hours.
-- Five quiet ticks under the commit-SHA check (26 Nov 18:04Z, 27 Nov 06:27Z and 17:48Z, 28 Nov 06:02Z, 29 Nov 05:19Z), each reporting no changed repos. The pulled data
+- Seven quiet ticks under the commit-SHA check (26 Nov 18:04Z, 27 Nov 06:27Z and 17:48Z, 28 Nov 06:02Z, 29 Nov 05:19Z, 30 Nov 05:53Z, 1 Dec 07:02Z), each reporting no changed repos. The pulled data
   agrees: `days_since_last_commit` rose by one per day for the repos
   checked.
 - Scheduled runs executing, with the run log itself recording
-  `"trigger": "schedule"` (27 Nov 17:48Z, 28 Nov 06:02Z and 16:35Z, 29 Nov 05:19Z and 16:42Z). The
+  `"trigger": "schedule"` (27 Nov 17:48Z, 28 Nov 06:02Z and 16:35Z, 29 Nov 05:19Z and 16:42Z, 30 Nov 05:53Z, 1 Dec 07:02Z, 2 Dec 16:51Z, 3 Dec 19:34Z, 4 Dec 10:41Z). The
   five ticks between 25 Nov 23:57Z and 27 Nov 17:48Z were reported by the
   owner as scheduled; the earlier four predate the trigger field, so their
   trigger is not in the log.
-- Scheduled ticks performing the baseline pull: 28 Nov 16:35Z (`baseline_due` at 29.8 hours) and 29 Nov 16:42Z (24.1 hours), five of five repos each time, state committed by the bot after each.
+- Scheduled ticks performing the baseline pull: 28 Nov 16:35Z (`baseline_due` at 29.8 hours), 29 Nov 16:42Z (24.1 hours) and 3 Dec 19:34Z (26.7 hours), five of five repos each time, state committed by the bot after each. Manual `baseline_due` runs also on 30 Nov 21:52Z (29.2 hours) and 2 Dec 13:58Z (40.1 hours).
+- The first early pull on a real commit: 4 Dec 10:41Z, `psf/requests` flagged by the SHA check (newest commit 3 Dec 22:56Z; recorded as 26 Oct at the previous pull), 15.1 hours after the last pull, five of five repos pulled.
+- The commit-SHA refresh at baseline working: the 3 Dec 19:34:14Z decision listed all five repos as refreshed, and the next tick (4 Dec 10:41Z) did not re-flag fastapi, whose 3 Dec commit that pull had read.
+- Hosted test counts seen in the Python 3.12 job, none skipped: 230 (29 Nov report), 250 (30 Nov), 266 (1 Dec), 274 (3 Dec). The 3.10 and 3.11 jobs were reported green; their output was not seen.
 - The CI-built dashboard from that pull. It matched a regeneration from the
   committed data except for the generation timestamps, and the run's
   independent git-based check matched all five last-commit dates. That
@@ -398,13 +401,21 @@ the ETag change was never established. Neither triggered an alert,
 because `pulse_alert.py` watches for failed runs, not for a successful run
 that should not have happened (`OPERATIONAL_INCIDENTS.md`).
 
-**Still unobserved:** a real commit causing an early pull (unit-tested
-only); `pulse_alert.py` firing or a webhook delivering; a live model; and
-whether the 28 Nov counts reached the page limit (that pull did not record it; the flags exist from 29 Nov). Scheduled ticks have not landed on the cron slots: from
-27 Nov they have come twice a day, at about 05–06Z and 16–18Z, with none
-recorded at the 00:00 or 08:00 slots, and the reason is not established.
+A third wrong decision came on 2 Dec at 16:51Z: a redundant early pull,
+because a baseline pull had read fastapi's new commit without saving its
+SHA (`INCIDENT_LOG.md` part M, `OPERATIONAL_INCIDENTS.md` OP-4). Fixed on
+3 Dec; like the other two it raised no alert, since the run succeeded.
 
-**Scale of the evidence:** just over four days of hosted operation,
+**Still unobserved:** `pulse_alert.py` firing or a webhook delivering; a
+live model; and whether the 28 Nov counts reached the page limit (that pull
+did not record it; the flags exist from 29 Nov). Scheduled ticks have not
+landed on the cron slots: from 28 Nov to the cron change, 6 ticks in 12
+slots; since the change to every 3 hours (1 Dec 18:29Z), 3 ticks in 22
+slots as of 13:13Z on 4 Dec. A slot with no tick may have been late, not
+dropped. The denser cron did not bring proportionally more ticks, and the
+reason is not established (`OPERATIONAL_INCIDENTS.md` OP-3).
+
+**Scale of the evidence:** about nine days of hosted operation (25 Nov to 4 Dec 2026),
 against a bar of weeks. This section closes the gap between "never run in
 a hosted repo" and "has run in one"; it does not close the gap to "has run
 unattended for a real stretch of time".
