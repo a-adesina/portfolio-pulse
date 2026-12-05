@@ -1,12 +1,15 @@
 {
-  "should_pull": false,
-  "reason": "not_due",
-  "checked_at": "2026-12-04T20:56:03Z",
+  "should_pull": true,
+  "reason": "priority_change_detected",
+  "checked_at": "2026-12-05T02:56:09Z",
   "pulls_in_last_24h": 1,
   "cap": 3,
   "last_pull_at": "2026-12-04T10:41:16Z",
-  "changed_repos": [],
+  "changed_repos": [
+    "tiangolo/fastapi",
+    "github/gitignore"
+  ],
   "unknown_repos": [],
-  "reason_detail": "only 10.2h since the last pull (< 23h, the 24h baseline less 1h grace for late ticks) and no change detected (or no repos were given to check).",
+  "reason_detail": "only 16.2h since the last pull (< 23h, the 24h baseline less 1h grace for late ticks), but a change was detected on 2 tracked repo(s) (tiangolo/fastapi, github/gitignore) and the cap allows one more pull.",
   "trigger": "schedule"
 }
