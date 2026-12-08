@@ -157,6 +157,22 @@ uses. Different rate-limit pool entirely, so this check works even when
 the main pull can't run, and it's a genuinely different code path reading
 the same fact, not the same call run twice.
 
+Added 8 Dec 2026: it also re-derives CI status, open issues, tickets opened
+and closed in the window, and PRs merged in the window, with one GraphQL
+query per repo. That is a different endpoint and a different way of
+counting: exact totals instead of one capped page filtered client-side, and
+GitHub's own check-and-status rollup instead of the pull's mapping of check
+runs. A count that was not capped must match exactly; a capped one is a
+lower bound and must not exceed the independent total, which also shows how
+much the page limit hid. Pending CI on either side is not compared. If the
+figures can't be fetched (no token, HTTP or GraphQL error), the report says
+"not checked" with the reason and never reports a match. GraphQL needs a
+token, so the workflow passes one in `PULSE_VERIFY_API_TOKEN` (the App token
+if there is one, else the workflow's own); the git clone still uses
+`GITHUB_TOKEN` only. Both paths read GitHub's own data, so this tests how
+the pull counts and maps it, not GitHub's data. Built and unit-tested
+against mocked responses only; it has not yet run against the live API.
+
 ```bash
 python3 verify_pull.py    # reads pull_results.json, writes verification_report.md
 ```
@@ -294,13 +310,13 @@ which is also how a real, fourth-and-fifth finding turned up, a partial
 API failure could previously make a genuinely dead project silently
 report as active, and the live test suite itself had a quota-check race
 condition. Both fixed, both now regression-tested. That was 45 tests at
-the time. The suite is now 274: 272 pass and 2 live-network tests skip in
+the time. The suite is now 313: 311 pass and 2 live-network tests skip in
 the build sandbox, 0 fail (`TEST_REPORT.md`). The hosted runs before 28 Nov ran
 127 of them: the runner then loaded a fixed list of modules that left two
 out, so CI had not run the health and dashboard tests (`INCIDENT_LOG.md`
 addendum I). It now discovers every test file, and on 28 Nov a hosted job
 ran all 207 with none skipped (one job's log seen; all three Python versions
-were reported green). On 29 Nov the generated test report of the Python 3.12 job (18:12Z) showed all 230 run, 230 passed, none skipped; the other two versions were reported green, their reports not seen. On 30 Nov a hosted job's log line for the d1ce514 push showed all 250 run, none skipped (Python 3.12). On 1 Dec a hosted job's log line showed all 266 run, none skipped (Python 3.12, `Ran 266 tests in 12.198s OK`). On 3 Dec a hosted job's log line showed all 274 run, none skipped (Python 3.12, `Ran 274 tests in 13.622s OK`), so every test now in the suite has run on a hosted runner. The Python 3.10 and 3.11 jobs were reported green on those pushes; their output was not seen.
+were reported green). On 29 Nov the generated test report of the Python 3.12 job (18:12Z) showed all 230 run, 230 passed, none skipped; the other two versions were reported green, their reports not seen. On 30 Nov a hosted job's log line for the d1ce514 push showed all 250 run, none skipped (Python 3.12). On 1 Dec a hosted job's log line showed all 266 run, none skipped (Python 3.12, `Ran 266 tests in 12.198s OK`). On 3 Dec a hosted job's log line showed all 274 run, none skipped (Python 3.12, `Ran 274 tests in 13.622s OK`). The 39 tests added on 8 Dec (27 for the verifier's CI and count checks, 12 for the headline) have not yet been seen on a hosted runner. The Python 3.10 and 3.11 jobs were reported green on those pushes; their output was not seen.
 
 **CI:** `.github/workflows/tests.yml` runs the suite on every push and
 PR across Python 3.10-3.12, using the Actions-provided token so the live
@@ -341,11 +357,12 @@ wrong:
   agent path, Tier 4 on the data path, not yet a clean Tier 4. Includes
   "Path to a clean Tier 4," "Path to Tier 5," and an explanation of why
   Tier 6 isn't reachable by a solo project at all.
-- **`INCIDENT_LOG.md`** is the defect history: twelve real bugs caught by
+- **`INCIDENT_LOG.md`** is the defect history: thirteen real bugs caught by
   actually running something (six at build time, numbered #1 to #6,
   four in the first hosted days, lettered A, B, D and F, one on
-  30 Nov, J, and one on a real tick on 2 Dec, M), each with a fix and
-  a permanent regression test. Nine further gaps found by reading or
+  30 Nov, J, one on a real tick on 2 Dec, M, and one building the
+  verifier's new checks on 8 Dec, N), each with a fix and
+  a permanent regression test. Ten further gaps found by reading or
   reasoning are recorded separately and not counted.
 - **`OPERATIONAL_INCIDENTS.md`** is kept separate from the build-time log:
   incidents that happen once this runs unattended. It has four entries (OP-1
@@ -380,9 +397,9 @@ what triggered the run (`schedule`, `workflow_dispatch`, `local`).
 | 5 of 5 tracked repos pulled live; state persisting between separate runs | A live model running `agent_client.py` |
 | Manual runs deciding `baseline_due` correctly (27 Nov 10:49Z at 27.4h, 30 Nov 21:52Z at 29.2h, 2 Dec 13:58Z at 40.1h) | Whether the 28 Nov counts hit the page limit (not recorded; recorded from 29 Nov) |
 | Seven quiet ticks under the SHA check, no false changes (26 Nov 18:04Z, 27 Nov 06:27Z and 17:48Z, 28 Nov 06:02Z, 29 Nov 05:19Z, 30 Nov 05:53Z, 1 Dec 07:02Z) | The GitHub App token path (needs a private deployment) |
-| Three scheduled ticks performing the baseline pull (28 Nov 16:35Z at 29.8h, 29 Nov 16:42Z at 24.1h, 3 Dec 19:34Z at 26.7h, `"trigger": "schedule"`, 5 of 5 repos each) | Weeks of unattended running |
+| Three scheduled ticks performing the baseline pull (28 Nov 16:35Z at 29.8h, 29 Nov 16:42Z at 24.1h, 3 Dec 19:34Z at 26.7h, `"trigger": "schedule"`, 5 of 5 repos each) | Weeks of unattended running; the verifier's CI status and count checks against the live GraphQL API (built 8 Dec) |
 | The first early pull on a real commit: 4 Dec 10:41Z, `psf/requests` (newest commit 3 Dec 22:56Z, recorded as 26 Oct before), 15.1h after the last pull, 5 of 5 repos pulled | Ticks arriving as often as the cron asks (3 scheduled ticks in 2.8 days against 22 slots on the 3-hourly cron; OP-3) |
-| The commit-only verifier on a hosted runner: the 2 Dec 13:58Z and 16:51Z reports each matched all five last-commit dates | The cache refresh at baseline over more than two ticks (first seen 3 Dec 19:34Z and 4 Dec 10:41Z) |
+| The commit-only verifier on a hosted runner: the 2 Dec 13:58Z, 16:51Z and 8 Dec 04:27Z reports each matched all five last-commit dates | The cache refresh at baseline over more than two ticks (first seen 3 Dec 19:34Z and 4 Dec 10:41Z) |
 | The CI-built dashboard of the 28 Nov pull, matching a regeneration from the committed data except for the generation timestamps; the 29 Nov page showed the page-limit flags recorded live | |
 
 An independent git-based check matched all five last-commit dates on that

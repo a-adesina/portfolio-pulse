@@ -179,8 +179,15 @@ jobs:
         # private repos need. Without one it gets no token at all and clones
         # anonymously, exactly as before 30 Nov: public repos need none, and
         # an unneeded token that github.com rejected would fail the check.
+        #
+        # The CI status and count checks use GitHub's GraphQL API, which
+        # does not answer anonymously, so they get their own token variable:
+        # the App token when there is one, else the workflow's own token
+        # (enough for public repos). It is kept apart from GITHUB_TOKEN on
+        # purpose: the git clone must stay anonymous in the public demo.
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+          PULSE_VERIFY_API_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
         run: |
           python3 generate_report.py
           python3 generate_dashboard.py

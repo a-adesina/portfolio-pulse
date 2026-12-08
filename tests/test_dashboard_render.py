@@ -248,5 +248,14 @@ class CappedConclusionRenderTests(unittest.TestCase):
         self.assertNotIn("conclusion left open", out)
 
 
+class HeadlineOnThePageTests(unittest.TestCase):
+    def test_the_page_names_the_project_that_grew_not_the_pool(self):
+        out = _render([_gh("a/a", tickets_opened_recent=0, tickets_closed_recent=0),
+                       _gh("b/b", tickets_opened_recent=4, tickets_closed_recent=4),
+                       _gh("c/c", tickets_opened_recent=16, tickets_closed_recent=1)])
+        self.assertIn("The backlog grew in c/c (16 opened against 1 closed); no other project moved by 5 or more.", out)
+        self.assertNotIn("Ticket backlog is growing", out)
+
+
 if __name__ == "__main__":
     unittest.main()

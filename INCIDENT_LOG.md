@@ -177,14 +177,15 @@ uses these figures:
 | By running something, in the first hosted days (25 to 27 Nov 2026) | A, B, D, F | 4 |
 | By running something, preparing the private deployment (30 Nov 2026) | J | 1 |
 | By running something, on a real scheduled tick (2 Dec 2026) | M | 1 |
-| **Total found by running** | | **12** |
-| By reading or reasoning, not by the failure occurring (kept apart, not counted above) | C, E, G, H, I, K, L here; the install-step and state-persistence gaps in `SOW.md` criteria 9 and 10 | 9 |
+| By running something, building the verifier's CI and count checks (8 Dec 2026) | N | 1 |
+| **Total found by running** | | **13** |
+| By reading or reasoning, not by the failure occurring (kept apart, not counted above) | C, E, G, H, I, K, L, O here; the install-step and state-persistence gaps in `SOW.md` criteria 9 and 10 | 10 |
 
 Part A is a test-suite defect. Parts B and D are defects in
 `pulse_scheduler.py` that a hosted run exposed. Part C is a design flaw
 found by reasoning. Part E is a workflow defect found by reading and
 reproduced locally. Part G is a test-diagnostic defect found by reading
-the helper after a report misstated its own cause. Part H is a data-presentation defect found by reading the first CI-built dashboard against the code and the stored pull record, and found incomplete after the first fix when the second CI-built dashboard was read. Part I is a test-runner defect found by comparing what the runner loaded with the test files on disk. Parts A and F are test-suite defects. Part K is a scheduler design flaw found by reading the run log, and part L a wording defect found by reading the page and the scheduler's messages against the rule. Part M is a scheduler defect found on a real tick: a commit that a baseline pull had already read was flagged again. Each of A, B, D, F and M has a permanent regression test (for A, a corrected test).
+the helper after a report misstated its own cause. Part H is a data-presentation defect found by reading the first CI-built dashboard against the code and the stored pull record, and found incomplete after the first fix when the second CI-built dashboard was read. Part I is a test-runner defect found by comparing what the runner loaded with the test files on disk. Parts A and F are test-suite defects. Part K is a scheduler design flaw found by reading the run log, and part L a wording defect found by reading the page and the scheduler's messages against the rule. Part M is a scheduler defect found on a real tick: a commit that a baseline pull had already read was flagged again. Part N is a test-isolation defect in the verifier's new tests, found the first time they ran. Part O is a headline wording defect found by reading the 8 Dec page. Each of A, B, D, F, M and N has a permanent regression test (for A, a corrected test).
 
 ### A. The live CI test (test-suite defect)
 
@@ -570,13 +571,67 @@ the helper after a report misstated its own cause. Part H is a data-presentation
 
 ---
 
+### N. The verifier's new tests made real network calls (test-isolation defect in new code, found by running)
+
+- **What was seen (8 Dec 2026):** the first run of
+  `tests/test_verify_figures.py` failed three of its tests, and the report
+  text produced inside one of them read "not checked: GraphQL HTTP 403". The
+  tests replaced `requests.post` with a fake, but `independent_figures()` and
+  `figures_section()` took `post=requests.post` as a default argument, which
+  Python evaluates once, when the module is imported. The replacement never
+  reached them, so the tests sent real requests to api.github.com, and the
+  build sandbox's proxy answered 403.
+- **Why it matters:** a test that reaches the network fails offline, is
+  slow, and on a hosted runner could send a real request carrying whatever
+  token the job has. Here it also made the tests look as if they were
+  exercising comparison logic when they were exercising a refusal.
+- **How it was found:** running the new tests before anything was committed.
+  It never reached the repository.
+- **Fix:** the functions default `post=None` and look up `requests.post` when
+  they run. The report tests now clear the token variables and patch
+  `verify_pull.requests.post`; they assert results that only the fake can
+  produce, so a patch that fails to apply makes them fail. Tests include
+  `MainReportTests` (all five) and the no-token case, which asserts the fake
+  was never called.
+- **Counted by the same rule as J:** found by running, fixed before commit.
+
+---
+
+### O. The portfolio headline said the backlog was growing across three projects when one had grown (wording defect, found by reading)
+
+- **What was seen (8 Dec 2026, on the 04:27Z page):** "Ticket backlog is
+  growing across the 3 projects with complete ticket counts, 20 opened against
+  5 closed." The totals were right (0+4+16 opened, 0+4+1 closed). Only
+  `psf/requests` grew (16 against 1); `pallets/flask` was 4 against 4 and
+  `github/gitignore` had no activity. The decision cards on the same page said
+  "1 project with a growing backlog". The old sentence also read "balanced"
+  for a +10 and a -10 project that netted to zero.
+- **Why:** the headline applied a direction to the net of the pool, and said
+  "across the N projects" using the number of projects summed, not the number
+  that moved.
+- **How it was found:** reading the page against the decision cards. No
+  figure was wrong and nothing was decided on it.
+- **Fix:** the ticket sentence now states the total and the net, then names
+  the projects whose net reaches the decision cards' threshold
+  (`TICKET_BACKLOG_GROWTH_WATCH_THRESHOLD`, 5), or says that none did. "Grew"
+  and "shrank" are listed separately, and a net of zero no longer reads as
+  balanced when projects moved in opposite directions. Tests:
+  `HeadlineNamesTheProjectsThatMovedTests` (11, among them the 8 Dec record,
+  the offsetting cases and the consistency check against the decision cards)
+  and `HeadlineOnThePageTests`. Two tests that pinned the old wording were
+  rewritten.
+- **Not counted among those found by running:** nothing failed.
+
+---
+
 ## What this log is, and isn't
 
-Twelve real defects across this build, its first hosted days, the
-private-deployment preparation and the first scheduled ticks after it
-(six before hosting, four in the first hosted days, one on 30 Nov, one on
-2 Dec), zero of them hypothetical, each closed with a fix and a permanent
-regression test. Nine further gaps found by reading or reasoning are
+Thirteen real defects across this build, its first hosted days, the
+private-deployment preparation, the first scheduled ticks after it and the
+verifier's CI and count checks (six before hosting, four in the first
+hosted days, one on 30 Nov, one on 2 Dec, one on 8 Dec), zero of them
+hypothetical, each closed with a fix and a permanent regression test. Ten
+further gaps found by reading or reasoning are
 recorded separately and not counted. This is not evidence
 that the system is now defect-free — `GAP_ANALYSIS.md` names a long list
 of things that have never been exercised at all (concurrency, real

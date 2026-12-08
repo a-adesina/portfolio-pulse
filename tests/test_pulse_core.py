@@ -501,7 +501,8 @@ class CappedConclusionTests(unittest.TestCase):
         rows = _rows(dict(repo="a/a", tickets_opened=500, tickets_closed=1, tickets_capped=True),
                      dict(repo="b/b", tickets_opened=10, tickets_closed=2, tickets_capped=False))
         text = pulse_core.interpret_portfolio(rows)
-        self.assertIn("growing across the 1 project with complete ticket counts, 10 opened against 2 closed", text)
+        self.assertIn("Ticket flow across the 1 project with complete ticket counts: 10 opened against 2 closed "
+                      "this cycle (net +8). The backlog grew in b/b (10 opened against 2 closed).", text)
         self.assertIn("1 project is left out because its ticket counts reached the page limit: a/a", text)
         self.assertNotIn("500", text)
         self.assertNotIn("510", text)
@@ -512,11 +513,12 @@ class CappedConclusionTests(unittest.TestCase):
         self.assertIn("could not be determined", text)
         self.assertNotIn("growing", text)
 
-    def test_portfolio_headline_is_unchanged_when_nothing_is_capped(self):
+    def test_portfolio_headline_when_nothing_is_capped(self):
         rows = _rows(dict(repo="a/a", tickets_opened=10, tickets_closed=2, tickets_capped=False),
                      dict(repo="b/b", tickets_opened=5, tickets_closed=5))
         text = pulse_core.interpret_portfolio(rows)
-        self.assertIn("growing portfolio-wide, 15 opened against 7 closed", text)
+        self.assertIn("Ticket flow portfolio-wide: 15 opened against 7 closed this cycle (net +8). "
+                      "The backlog grew in a/a (10 opened against 2 closed); no other project moved by 5 or more.", text)
         self.assertNotIn("left out", text)
 
     def test_the_29_nov_record_draws_no_conclusion_from_a_floor(self):
@@ -553,6 +555,133 @@ class CappedConclusionTests(unittest.TestCase):
         by_repo = {r["repo"]: r for r in rows}
         self.assertNotIn("grew", by_repo["octocat/Hello-World"]["interpretation"])
         self.assertNotIn("at least 0", " ".join(" ".join(i["evidence"]) for i in items))
+
+
+class HeadlineNamesTheProjectsThatMovedTests(unittest.TestCase):
+    """The portfolio total says how the pool netted out, not which projects
+    moved. Found on 8 Dec 2026: 'Ticket backlog is growing across the 3
+    projects with complete ticket counts, 20 opened against 5 closed' when
+    only psf/requests grew (16 against 1); flask was 4 against 4 and
+    gitignore had no activity."""
+
+    def _text(self, *specs):
+        return pulse_core.interpret_portfolio(_rows(*specs))
+
+    def test_the_8_dec_record_names_psf_requests_alone(self):
+        text = self._text(
+            dict(repo="github/gitignore", open_issues=0, tickets_opened=0, tickets_closed=0, prs_merged=18,
+                 open_issues_capped=False, tickets_capped=False, prs_merged_capped=True),
+            dict(repo="octocat/Hello-World", stale=True, days_since_commit=5389, open_issues=44,
+                 tickets_opened=34, tickets_closed=6, prs_merged=0,
+                 open_issues_capped=True, tickets_capped=True, prs_merged_capped=True),
+            dict(repo="pallets/flask", stale=True, days_since_commit=38, open_issues=1, tickets_opened=4,
+                 tickets_closed=4, prs_merged=0, open_issues_capped=False, tickets_capped=False,
+                 prs_merged_capped=False),
+            dict(repo="psf/requests", days_since_commit=4, open_issues=53, tickets_opened=16,
+                 tickets_closed=1, prs_merged=1, open_issues_capped=True, tickets_capped=False,
+                 prs_merged_capped=False),
+            dict(repo="tiangolo/fastapi", days_since_commit=2, open_issues=1, tickets_opened=9,
+                 tickets_closed=9, prs_merged=16, open_issues_capped=False, tickets_capped=True,
+                 prs_merged_capped=True),
+        )
+        self.assertIn("Ticket flow across the 3 projects with complete ticket counts: "
+                      "20 opened against 5 closed this cycle (net +15). "
+                      "The backlog grew in psf/requests (16 opened against 1 closed); "
+                      "no other project moved by 5 or more.", text)
+        self.assertNotIn("is growing", text)
+        self.assertNotIn("pallets/flask (", text)
+        self.assertNotIn("github/gitignore (", text)
+
+    def test_two_projects_that_grew_are_both_named(self):
+        text = self._text(dict(repo="a/a", tickets_opened=10, tickets_closed=0),
+                          dict(repo="b/b", tickets_opened=7, tickets_closed=1),
+                          dict(repo="c/c", tickets_opened=1, tickets_closed=1))
+        self.assertIn("The backlog grew in a/a (10 opened against 0 closed) and b/b (7 opened against 1 closed); "
+                      "no other project moved by 5 or more.", text)
+
+    def test_three_names_are_joined_with_commas_and_and(self):
+        text = self._text(dict(repo="a/a", tickets_opened=6, tickets_closed=0),
+                          dict(repo="b/b", tickets_opened=6, tickets_closed=0),
+                          dict(repo="c/c", tickets_opened=6, tickets_closed=0))
+        self.assertIn("grew in a/a (6 opened against 0 closed), b/b (6 opened against 0 closed) "
+                      "and c/c (6 opened against 0 closed).", text)
+        self.assertNotIn("no other project", text)
+
+    def test_a_small_net_with_no_single_mover_says_so(self):
+        text = self._text(dict(repo="a/a", tickets_opened=4, tickets_closed=1),
+                          dict(repo="b/b", tickets_opened=4, tickets_closed=1),
+                          dict(repo="c/c", tickets_opened=4, tickets_closed=1))
+        self.assertIn("12 opened against 3 closed this cycle (net +9). No single project moved by 5 or more.", text)
+        self.assertNotIn("The backlog grew", text)
+
+    def test_a_shrinking_backlog_names_the_project_that_shrank(self):
+        text = self._text(dict(repo="a/a", tickets_opened=1, tickets_closed=9),
+                          dict(repo="b/b", tickets_opened=3, tickets_closed=3))
+        self.assertIn("4 opened against 12 closed this cycle (net -8). "
+                      "The backlog shrank in a/a (1 opened against 9 closed); no other project moved by 5 or more.", text)
+        self.assertNotIn("shrinking", text)
+
+    def test_one_project_up_and_one_down_are_both_named_even_when_the_net_is_small(self):
+        text = self._text(dict(repo="a/a", tickets_opened=10, tickets_closed=2),
+                          dict(repo="b/b", tickets_opened=2, tickets_closed=8))
+        self.assertIn("(net +2)", text)
+        self.assertIn("The backlog grew in a/a (10 opened against 2 closed). "
+                      "It shrank in b/b (2 opened against 8 closed).", text)
+
+    def test_a_net_of_zero_does_not_read_as_balanced_when_projects_moved(self):
+        text = self._text(dict(repo="a/a", tickets_opened=9, tickets_closed=2),
+                          dict(repo="b/b", tickets_opened=2, tickets_closed=9))
+        self.assertIn("(net 0)", text)
+        self.assertIn("The backlog grew in a/a", text)
+        self.assertIn("It shrank in b/b", text)
+        self.assertNotIn("balanced", text)
+
+    def test_quiet_portfolio(self):
+        text = self._text(dict(repo="a/a", tickets_opened=2, tickets_closed=2),
+                          dict(repo="b/b", tickets_opened=0, tickets_closed=0))
+        self.assertIn("2 opened against 2 closed this cycle (net 0). No single project moved by 5 or more.", text)
+
+    def test_a_single_project_that_moved_has_no_trailing_clause_about_others(self):
+        text = self._text(dict(repo="a/a", tickets_opened=10, tickets_closed=1))
+        self.assertIn("The backlog grew in a/a (10 opened against 1 closed).", text)
+        self.assertNotIn("no other project", text)
+
+    def test_the_threshold_is_the_one_the_decision_cards_use(self):
+        t = pulse_core.TICKET_BACKLOG_GROWTH_WATCH_THRESHOLD
+        at = self._text(dict(repo="a/a", tickets_opened=t, tickets_closed=0))
+        below = self._text(dict(repo="a/a", tickets_opened=t - 1, tickets_closed=0))
+        self.assertIn("The backlog grew in a/a", at)
+        self.assertNotIn("The backlog grew", below)
+
+    def test_projects_named_in_the_headline_are_the_ones_the_decision_cards_name(self):
+        rows = _rows(
+            dict(repo="a/grower", open_issues=3, tickets_opened=12, tickets_closed=1, prs_merged=4),
+            # many open issues, no merges: the cards list this under 'no merges', not 'growing'
+            dict(repo="b/stuck-and-growing", open_issues=40, tickets_opened=9, tickets_closed=1, prs_merged=0,
+                 open_issues_capped=False, prs_merged_capped=False),
+            dict(repo="c/balanced", open_issues=2, tickets_opened=4, tickets_closed=4, prs_merged=2),
+            dict(repo="d/shrinking", open_issues=2, tickets_opened=0, tickets_closed=8, prs_merged=2),
+        )
+        text = pulse_core.interpret_portfolio(rows)
+        items = pulse_core.derive_decisions(rows)
+        card_repos = set()
+        for i in items:
+            if "growing backlog" in i["title"] or "no merges" in i["title"]:
+                card_repos |= set(i["repos"])
+        t = pulse_core.TICKET_BACKLOG_GROWTH_WATCH_THRESHOLD
+        grew = {r["repo"] for r in rows if r["ticket_net"] is not None and r["ticket_net"] >= t}
+        self.assertEqual(grew, {"a/grower", "b/stuck-and-growing"})
+        # every project the headline says grew is on a card, and nothing on the
+        # growing card is missing from the headline
+        self.assertTrue(grew <= card_repos)
+        growing_card = [i for i in items if "growing backlog" in i["title"]]
+        for i in growing_card:
+            self.assertTrue(set(i["repos"]) <= grew)
+        grew_clause = text.split("The backlog grew in ")[1].split(". ")[0].split("; no other")[0]
+        for repo in grew:
+            self.assertIn(repo, grew_clause)
+        for repo in ("c/balanced", "d/shrinking"):
+            self.assertNotIn(repo, grew_clause)
 
 
 if __name__ == "__main__":

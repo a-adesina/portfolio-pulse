@@ -170,7 +170,7 @@ component instead of a single checkbox.**
 | Has users | Not met, and not fabricated as met. Zero real users; `SOW.md` §5 names production-scale deployment as explicitly out of scope. |
 | Evals | Two distinct eval layers now exist, both tested, neither yet run against a live model. `tests/test_agent_eval.py` evaluates the agent *scaffolding* mechanically (see Tier 4) — the loop doesn't crash or truncate data. `grounding_eval.py` (Phase 9) is the complementary live-grounding check: for a real agent answer, extract every number/status claim and diff it against the real tool output from that same run, fail on mismatch. Its extraction/comparison logic is tested (`tests/test_grounding_eval.py`); its model-facing half has never run, same stated limit as `agent_client.py` itself — no `ANTHROPIC_API_KEY` has been available at build time. |
 | Monitoring | Logging and alerting both exist and are tested; neither has fired for a real condition in real operation. `pulse_log.py` produces structured, queryable run/repo events. `pulse_alert.py` (Phase 9) reads that log and fires a real webhook POST (or states plainly what it would have sent, with none configured) on three named conditions — a crashed run, a total pull failure, a repeated-failure pattern — tested against hand-built log histories (`tests/test_pulse_alert.py`). What's missing isn't the mechanism, it's a real alert actually firing during real unattended operation; nothing in this build environment has produced that condition for real yet. |
-| Incident log | **Not met as a whole, but no longer empty.** `INCIDENT_LOG.md` remains the defect history: twelve found by running (six at build time, four in the first hosted days, one preparing the private deployment, one on a real tick on 2 Dec) and nine found by reading or reasoning, counted separately. `OPERATIONAL_INCIDENTS.md` now holds four entries from the hosted days (the two false early pulls, the late and missing ticks, and a redundant early pull), each tied to timestamped decisions in the run log. All were found by reading the decision log, not by monitoring or a user, and no alert fired for any of them, so this is a builder's log of operation, not yet the incident log this tier describes. |
+| Incident log | **Not met as a whole, but no longer empty.** `INCIDENT_LOG.md` remains the defect history: thirteen found by running (six at build time, four in the first hosted days, one preparing the private deployment, one on a real tick on 2 Dec, one building the verifier's new checks on 8 Dec) and ten found by reading or reasoning, counted separately. `OPERATIONAL_INCIDENTS.md` now holds four entries from the hosted days (the two false early pulls, the late and missing ticks, and a redundant early pull), each tied to timestamped decisions in the run log. All were found by reading the decision log, not by monitoring or a user, and no alert fired for any of them, so this is a builder's log of operation, not yet the incident log this tier describes. |
 
 **Honest summary for this tier:** don't claim "production" or "has
 users." Do claim, specifically, "four of this tier's five components —
@@ -211,11 +211,11 @@ written, for the first time, and watching what actually happens:
 
 **What to say until all three are done, verbatim:** "I built a
 self-verifying status pipeline and an MCP tool layer. The verification
-caught twelve real bugs: four in the data path, two in the agent's
+caught thirteen real bugs: four in the data path, two in the agent's
 scaffolding, four in the first days of hosted running (two in the
 test suite, two in the scheduler), one in the verifier while
-preparing a private deployment, and one more in the scheduler on a
-real tick. The agent on top is written and its scaffolding is tested,
+preparing a private deployment, one more in the scheduler on a
+real tick, and one in the new verifier checks' own tests. The agent on top is written and its scaffolding is tested,
 but no agent has actually acted in this system yet, and here's exactly
 how I'd prove it." That holds under a third follow-up, in a hostile
 interviewer's style, because every clause in it is backed by a file. "I built a
@@ -364,8 +364,8 @@ than overclaimed.**
 - **Multi-agent hand-offs:** not present. One MCP server, one agent
   client, no hand-off between agents of any kind.
 - **Failures become tests:** this is real, and it is the one part of
-  this tier worth claiming explicitly. Every one of the twelve incidents
-  found by running (the six numbered ones and addendum A, B, D, F, J and M in
+  this tier worth claiming explicitly. Every one of the thirteen incidents
+  found by running (the six numbered ones and addendum A, B, D, F, J, M and N in
   `INCIDENT_LOG.md`) produced a permanent regression test, or for A a
   corrected test, not just a fix. Examples: `test_partial_failure_on_commit_lookup_does_not_report_false_active`,
   `test_403_rate_limit_never_retries`, and the two new agent-eval tests

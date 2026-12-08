@@ -35,6 +35,32 @@ once, in that moment, with a favorable network. A saved report you can
 walk through line by line, including where it caught a real discrepancy,
 proves you verified it and know what "wrong" would have looked like.
 
+CI STATUS AND COUNTS (added 8 Dec 2026):
+The last-commit check above says nothing about the other recorded figures.
+This verifier now also re-derives CI status, open issues, tickets opened
+and closed in the window, and PRs merged in the window, with one GraphQL
+query per repository. That is a different endpoint and a different way of
+counting from the REST pulls: exact totals (`totalCount`, search
+`issueCount`) instead of one capped page of 100 or 30 items filtered
+client-side, and GitHub's own check-and-status rollup instead of the
+pull's own mapping of check runs. It tests how the pull counts and maps
+GitHub's data. It does not test GitHub's data itself, since both paths read
+the same backend. Rules:
+  - A recorded count that was NOT capped must equal the independent count.
+  - A recorded count that WAS capped is a lower bound: it must not exceed
+    the independent count. The report shows the independent total, so it
+    also shows how much the page limit hid.
+  - A CI status that either side calls pending is not compared.
+  - Any failure to get the independent figures (no token, HTTP error,
+    GraphQL error, unexpected shape) is reported as "not checked" with the
+    reason. It is never reported as a match.
+  - The pull and this check run minutes apart in the same job, so a repo
+    that changed in between can differ by a small amount. A divergence is a
+    reason to look, not proof of a pull bug.
+GraphQL needs a token, unlike the git clone. It is read from
+PULSE_VERIFY_API_TOKEN, else GITHUB_TOKEN. The git clone still uses
+GITHUB_TOKEN only.
+
 Usage:
     python3 verify_pull.py
     (reads pull_results.json in the same directory; point PULL_RESULTS_PATH
@@ -48,7 +74,13 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+
+import requests
+
+# Only the two window lengths are shared with the pull, so both ask the same
+# question over the same period. None of the pull's counting logic is reused.
+from github_status_pull import PR_VELOCITY_WINDOW_DAYS, TICKET_ACTIVITY_WINDOW_DAYS
 
 # Point this at any saved pull_results.json snapshot to verify it after
 # the fact, not just the most recent live pull.
@@ -129,6 +161,182 @@ def git_last_commit_date(owner_repo, run=subprocess.run):
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
+GRAPHQL_URL = "https://api.github.com/graphql"
+
+FIGURES_QUERY = """
+query($owner: String!, $name: String!, $merged: String!, $opened: String!, $closed: String!) {
+  repository(owner: $owner, name: $name) {
+    openIssues: issues(states: OPEN) { totalCount }
+    defaultBranchRef {
+      target {
+        ... on Commit {
+          oid
+          statusCheckRollup { state }
+        }
+      }
+    }
+  }
+  merged: search(query: $merged, type: ISSUE, first: 1) { issueCount }
+  opened: search(query: $opened, type: ISSUE, first: 1) { issueCount }
+  closed: search(query: $closed, type: ISSUE, first: 1) { issueCount }
+}
+"""
+
+# GitHub's rollup states mapped onto the pull's four CI values. A repo with
+# no checks and no statuses has a null rollup.
+ROLLUP_TO_PULSE = {
+    "SUCCESS": "success",
+    "FAILURE": "failure",
+    "ERROR": "failure",
+    "PENDING": "pending",
+    "EXPECTED": "pending",
+    None: "no_ci_configured",
+}
+
+
+def _iso(dt):
+    return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def independent_figures(owner_repo, token, now=None, post=None):
+    """One GraphQL query for one repository. Raises RuntimeError, with a
+    short reason, on anything other than a well-formed answer.
+
+    Windows match the pull's own: it counts a merge as recent when
+    days_since(merged_at) <= PR_VELOCITY_WINDOW_DAYS, and days_since floors,
+    so a merge counts while it is younger than window+1 days. Tickets use
+    created_at / closed_at >= now - window."""
+    if not token:
+        raise RuntimeError("no API token set (PULSE_VERIFY_API_TOKEN or GITHUB_TOKEN); "
+                           "the GraphQL API does not answer anonymously")
+    now = now or datetime.now(timezone.utc)
+    post = post or requests.post  # looked up at call time so tests can replace it
+    owner, name = owner_repo.split("/", 1)
+    merged_cut = _iso(now - timedelta(days=PR_VELOCITY_WINDOW_DAYS + 1))
+    ticket_cut = _iso(now - timedelta(days=TICKET_ACTIVITY_WINDOW_DAYS))
+    variables = {
+        "owner": owner, "name": name,
+        "merged": f"repo:{owner_repo} is:pr is:merged merged:>={merged_cut}",
+        "opened": f"repo:{owner_repo} is:issue created:>={ticket_cut}",
+        "closed": f"repo:{owner_repo} is:issue closed:>={ticket_cut}",
+    }
+    try:
+        resp = post(GRAPHQL_URL, json={"query": FIGURES_QUERY, "variables": variables},
+                    headers={"Authorization": f"bearer {token}"}, timeout=30)
+    except requests.exceptions.RequestException as e:
+        raise RuntimeError(f"GraphQL request failed: {type(e).__name__}") from None
+    if resp.status_code != 200:
+        raise RuntimeError(f"GraphQL HTTP {resp.status_code}")
+    try:
+        body = resp.json()
+    except ValueError:
+        raise RuntimeError("GraphQL response was not JSON") from None
+    if body.get("errors"):
+        msg = str(body["errors"][0].get("message", "unknown"))[:150]
+        raise RuntimeError(f"GraphQL error: {msg}")
+    try:
+        data = body["data"]
+        repo = data["repository"]
+        if repo is None:
+            raise RuntimeError("repository not visible to this token")
+        head = (repo.get("defaultBranchRef") or {}).get("target") or {}
+        return {
+            "head": head.get("oid"),
+            "rollup": (head.get("statusCheckRollup") or {}).get("state"),
+            "open_issues": int(repo["openIssues"]["totalCount"]),
+            "prs_merged": int(data["merged"]["issueCount"]),
+            "tickets_opened": int(data["opened"]["issueCount"]),
+            "tickets_closed": int(data["closed"]["issueCount"]),
+        }
+    except (KeyError, TypeError, ValueError):
+        raise RuntimeError("unexpected GraphQL response shape") from None
+
+
+def compare_ci(recorded, rollup):
+    """Returns (independent value as shown, result). Pending on either side
+    is not compared: it is a moment in time, not a disagreement."""
+    mapped = ROLLUP_TO_PULSE.get(rollup, f"unmapped:{rollup}")
+    if recorded == "pending" or mapped == "pending":
+        return mapped, "not compared (pending)"
+    return mapped, "match" if recorded == mapped else "DIVERGES"
+
+
+def compare_count(recorded, capped, independent):
+    """A recorded count that was not capped must equal the independent one.
+    A capped one is a lower bound and must not exceed it."""
+    if recorded is None:
+        return "not recorded"
+    if capped:
+        return "consistent (lower bound)" if recorded <= independent else "DIVERGES"
+    return "match" if recorded == independent else "DIVERGES"
+
+
+def figures_section(results, token, now=None, post=None):
+    """Builds the report lines for the CI and count checks. Returns
+    (lines, summary, counts) where counts is {"ok", "diverged", "not_checked"}."""
+    lines = [
+        "",
+        "## CI status and counts",
+        "",
+        "Independent figures from one GraphQL query per repo (exact totals and "
+        "search counts, not the paged lists the pull reads). Uncapped recorded "
+        "counts must match exactly; capped ones are lower bounds and must not "
+        "exceed the independent total. The pull and this check run minutes "
+        "apart, so a repo that changed in between can differ slightly.",
+        "",
+        "| Repo | Figure | Recorded | Independent | Result |",
+        "|---|---|---|---|---|",
+    ]
+    counts = {"ok": 0, "diverged": 0, "not_checked": 0}
+    reasons = []
+    for r in results:
+        repo = r["repo"]
+        try:
+            ind = independent_figures(repo, token, now=now, post=post)
+        except Exception as e:
+            lines.append(f"| {repo} | all | — | not checked: {e} | not checked |")
+            counts["not_checked"] += 5
+            reasons.append(str(e))
+            continue
+
+        def mark(n, cap):
+            return "—" if n is None else (f"≥{n}" if cap else str(n))
+
+        ci_ind, ci_res = compare_ci(r.get("ci_status"), ind["rollup"])
+        rows = [("CI status", str(r.get("ci_status")), ci_ind, ci_res)]
+        for label, key, rec_key, cap_key in (
+            ("Open issues", "open_issues", "open_issues", "open_issues_capped"),
+            ("PRs merged, 30d", "prs_merged", "prs_merged_last_30d", "prs_merged_capped"),
+            ("Tickets opened, 30d", "tickets_opened", "tickets_opened_recent", "tickets_capped"),
+            ("Tickets closed, 30d", "tickets_closed", "tickets_closed_recent", "tickets_capped"),
+        ):
+            rec, cap = r.get(rec_key), bool(r.get(cap_key))
+            rows.append((label, mark(rec, cap), str(ind[key]), compare_count(rec, cap, ind[key])))
+        for label, rec, indep, res in rows:
+            lines.append(f"| {repo} | {label} | {rec} | {indep} | {res} |")
+            if res == "DIVERGES":
+                counts["diverged"] += 1
+            elif res.startswith("not "):
+                counts["not_checked"] += 1
+            else:
+                counts["ok"] += 1
+        if ind.get("head"):
+            lines.append(f"| {repo} | head commit checked | — | {ind['head'][:7]} | — |")
+
+    if counts["diverged"]:
+        summary = (f"**{counts['diverged']} of the CI and count checks diverged.** Look at the "
+                   "rows marked DIVERGES before treating it as a pull error: a change between the "
+                   "pull and this check can explain a small difference.")
+    elif counts["not_checked"] and not counts["ok"]:
+        summary = ("**CI status and counts were not checked** (" + "; ".join(sorted(set(reasons))) + "). "
+                   "This is not a match, only the absence of a check.")
+    elif counts["not_checked"]:
+        summary = (f"**No CI or count check diverged, but {counts['not_checked']} could not be made.** "
+                   "See the rows marked not checked or not compared.")
+    else:
+        summary = "**All CI status and count checks match, or are consistent lower bounds.**"
+    return lines, summary, counts
+
 
 def main():
     if not os.path.exists(PULL_RESULTS_PATH):
@@ -143,9 +351,11 @@ def main():
         "# Pull Verification Report",
         "",
         f"Run {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M')} UTC. "
-        "Independent check via a commit-only `git clone` (latest commit, no files), "
-        "zero GitHub API calls. "
-        "Works even when api.github.com's rate limit is fully exhausted.",
+        "Last-commit dates: independent check via a commit-only `git clone` "
+        "(latest commit, no files), zero GitHub API calls, so it works even "
+        "when api.github.com's rate limit is exhausted. CI status and counts: "
+        "a separate GraphQL check, below, which does need the API and a token. "
+        "Both read GitHub's own data; they test how the pull reads and counts it.",
         "",
         "Post-fix status: the primary pull now reads the same default-branch "
         "commit signal this verifier checks, via a different code path (REST "
@@ -186,6 +396,12 @@ def main():
         "See the divergence note above before treating this as a pull error, "
         "then investigate the specific repo if the gap isn't explained by it."
     )
+
+    token = os.environ.get("PULSE_VERIFY_API_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    fig_lines, fig_summary, _ = figures_section(results, token)
+    lines.extend(fig_lines)
+    lines.append("")
+    lines.append(fig_summary)
 
     report = "\n".join(lines)
     out_path = os.path.join(os.path.dirname(__file__), "verification_report.md")

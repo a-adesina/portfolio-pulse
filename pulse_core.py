@@ -58,6 +58,13 @@ def _n(count, word):
     return f"{count} {word}" if count == 1 else f"{count} {word}s"
 
 
+def _join_names(items):
+    """'a', 'a and b', 'a, b and c'."""
+    if len(items) <= 1:
+        return "".join(items)
+    return ", ".join(items[:-1]) + " and " + items[-1]
+
+
 def _are(count):
     return "is" if count == 1 else "are"
 
@@ -304,12 +311,33 @@ def interpret_portfolio(rows):
              else f"across the {_n(len(ticket_rows), 'project')} with complete ticket counts")
     if withheld_tickets and not ticket_rows:
         parts.append("Portfolio ticket flow could not be determined, every project's ticket counts reached the page limit.")
-    elif net_tickets > 0:
-        parts.append(f"Ticket backlog is growing {where}, {total_opened} opened against {total_closed} closed this cycle.")
-    elif net_tickets < 0:
-        parts.append(f"Ticket backlog is shrinking {where}, {total_closed} closed against {total_opened} opened this cycle.")
     else:
-        parts.append(f"Ticket flow was balanced {where} this cycle, {total_opened} opened and {total_closed} closed.")
+        # The total says how the pool of projects netted out. It cannot say
+        # which projects moved, and a single busy project can carry the
+        # whole net, so the sentence names the projects that moved by the
+        # same threshold the decision cards use, and says when none did.
+        net_text = "0" if net_tickets == 0 else f"{net_tickets:+d}"
+        parts.append(f"Ticket flow {where}: {total_opened} opened against {total_closed} closed "
+                     f"this cycle (net {net_text}).")
+        grew = [r for r in ticket_rows if r["ticket_net"] is not None
+                and r["ticket_net"] >= TICKET_BACKLOG_GROWTH_WATCH_THRESHOLD]
+        shrank = [r for r in ticket_rows if r["ticket_net"] is not None
+                  and r["ticket_net"] <= -TICKET_BACKLOG_GROWTH_WATCH_THRESHOLD]
+
+        def _moved(rs):
+            return _join_names([f"{r['repo']} ({r['tickets_opened']} opened against "
+                                f"{r['tickets_closed']} closed)" for r in rs])
+
+        threshold = TICKET_BACKLOG_GROWTH_WATCH_THRESHOLD
+        if grew and shrank:
+            parts.append(f"The backlog grew in {_moved(grew)}. It shrank in {_moved(shrank)}.")
+        elif grew or shrank:
+            verb, movers = ("grew", grew) if grew else ("shrank", shrank)
+            rest = len(ticket_rows) - len(movers)
+            tail = f"; no other project moved by {threshold} or more." if rest else "."
+            parts.append(f"The backlog {verb} in {_moved(movers)}{tail}")
+        else:
+            parts.append(f"No single project moved by {threshold} or more.")
     if withheld_tickets and ticket_rows:
         parts.append(f"{_n(len(withheld_tickets), 'project')} {_are(len(withheld_tickets))} left out because "
                      f"{'its' if len(withheld_tickets) == 1 else 'their'} ticket counts reached the page limit: "
