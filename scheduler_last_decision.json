@@ -1,17 +1,14 @@
 {
   "should_pull": true,
-  "reason": "baseline_due",
-  "checked_at": "2026-12-09T05:53:20Z",
-  "pulls_in_last_24h": 0,
+  "reason": "priority_change_detected",
+  "checked_at": "2026-12-09T21:12:50Z",
+  "pulls_in_last_24h": 1,
   "cap": 3,
-  "last_pull_at": "2026-12-08T04:27:17Z",
-  "reason_detail": "25.4h since the last pull, >= the 24h baseline (due from 23h, allowing for late ticks).",
-  "change_cache_refreshed": [
-    "tiangolo/fastapi",
-    "pallets/flask",
-    "psf/requests",
-    "github/gitignore",
-    "octocat/Hello-World"
+  "last_pull_at": "2026-12-09T05:53:22Z",
+  "changed_repos": [
+    "tiangolo/fastapi"
   ],
+  "unknown_repos": [],
+  "reason_detail": "only 15.3h since the last pull (< 23h, the 24h baseline less 1h grace for late ticks), but a change was detected on 1 tracked repo(s) (tiangolo/fastapi) and the cap allows one more pull.",
   "trigger": "schedule"
 }

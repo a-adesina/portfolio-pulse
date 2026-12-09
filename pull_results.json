@@ -2,24 +2,24 @@
   {
     "repo": "tiangolo/fastapi",
     "default_branch": "master",
-    "last_commit_date": "2026-12-09T00:19:13Z",
+    "last_commit_date": "2026-12-09T10:56:40Z",
     "days_since_last_commit": 0,
     "stale": false,
     "ci_status": "success",
     "open_issues": 1,
     "tickets_opened_recent": 9,
     "tickets_closed_recent": 9,
-    "prs_merged_last_30d": 13,
+    "prs_merged_last_30d": 12,
     "open_issues_capped": false,
     "tickets_capped": true,
     "prs_merged_capped": true,
-    "open_issues_total_field_includes_prs": 43
+    "open_issues_total_field_includes_prs": 44
   },
   {
     "repo": "pallets/flask",
     "default_branch": "main",
     "last_commit_date": "2026-10-30T15:05:20Z",
-    "days_since_last_commit": 39,
+    "days_since_last_commit": 40,
     "stale": true,
     "ci_status": "success",
     "open_issues": 1,
@@ -39,7 +39,7 @@
     "stale": false,
     "ci_status": "success",
     "open_issues": 53,
-    "tickets_opened_recent": 15,
+    "tickets_opened_recent": 14,
     "tickets_closed_recent": 1,
     "prs_merged_last_30d": 1,
     "open_issues_capped": true,
@@ -61,7 +61,7 @@
     "open_issues_capped": false,
     "tickets_capped": false,
     "prs_merged_capped": false,
-    "open_issues_total_field_includes_prs": 20
+    "open_issues_total_field_includes_prs": 21
   },
   {
     "repo": "octocat/Hello-World",
@@ -70,13 +70,13 @@
     "days_since_last_commit": 5390,
     "stale": true,
     "ci_status": "success",
-    "open_issues": 45,
+    "open_issues": 44,
     "tickets_opened_recent": 34,
     "tickets_closed_recent": 6,
     "prs_merged_last_30d": 0,
     "open_issues_capped": true,
     "tickets_capped": true,
     "prs_merged_capped": true,
-    "open_issues_total_field_includes_prs": 7643
+    "open_issues_total_field_includes_prs": 7640
   }
 ]
