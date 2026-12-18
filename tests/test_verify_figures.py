@@ -284,5 +284,92 @@ class MainReportTests(unittest.TestCase):
         self.assertEqual(post.call_args.kwargs["headers"], {"Authorization": "bearer fallback-token"})
 
 
+class RenamedRepositoryTests(unittest.TestCase):
+    """The first live report showed all-zero search counts for
+    tiangolo/fastapi, which now lives at fastapi/fastapi, while the lookups on
+    the same query (CI, open issues) matched. The verifier now asks GitHub for
+    the current name and, if it differs, runs the query again under it."""
+
+    @staticmethod
+    def _resp(body):
+        r = MagicMock()
+        r.status_code = 200
+        r.json.return_value = body
+        return r
+
+    @staticmethod
+    def _body(name, merged, opened, closed):
+        b = graphql_body(merged=merged, opened=opened, closed=closed)
+        b["data"]["repository"]["nameWithOwner"] = name
+        return b
+
+    def _two_step(self):
+        return MagicMock(side_effect=[
+            self._resp(self._body("fastapi/fastapi", 0, 0, 0)),      # old name: searches find nothing
+            self._resp(self._body("fastapi/fastapi", 25, 3, 3)),     # current name: real counts
+        ])
+
+    def test_a_different_current_name_reruns_the_searches_under_it(self):
+        post = self._two_step()
+        got = verify_pull.independent_figures("tiangolo/fastapi", "tok", now=NOW, post=post)
+        self.assertEqual(post.call_count, 2)
+        first_vars = post.call_args_list[0].kwargs["json"]["variables"]
+        second_vars = post.call_args_list[1].kwargs["json"]["variables"]
+        self.assertIn("repo:tiangolo/fastapi ", first_vars["merged"])
+        self.assertIn("repo:fastapi/fastapi ", second_vars["merged"])
+        self.assertEqual((second_vars["owner"], second_vars["name"]), ("fastapi", "fastapi"))
+        self.assertEqual((got["prs_merged"], got["tickets_opened"], got["tickets_closed"]), (25, 3, 3))
+        self.assertEqual(got["current_name"], "fastapi/fastapi")
+        self.assertNotIn("canonical_name", got)
+
+    def test_the_token_is_only_ever_in_the_header_on_both_calls(self):
+        post = self._two_step()
+        verify_pull.independent_figures("tiangolo/fastapi", "tok", now=NOW, post=post)
+        for call in post.call_args_list:
+            self.assertEqual(call.kwargs["headers"], {"Authorization": "bearer tok"})
+            self.assertNotIn("tok", str(call.kwargs["json"]))
+
+    def test_the_same_name_in_another_case_is_not_a_rename(self):
+        body = self._body("octocat/hello-world", 0, 5, 1)
+        post = fake_post(body)
+        got = verify_pull.independent_figures("octocat/Hello-World", "tok", now=NOW, post=post)
+        self.assertEqual(post.call_count, 1)
+        self.assertIsNone(got["current_name"])
+
+    def test_no_name_in_the_answer_is_not_a_rename(self):
+        post = fake_post(graphql_body())          # the older shape, no nameWithOwner
+        got = verify_pull.independent_figures("a/b", "tok", now=NOW, post=post)
+        self.assertEqual(post.call_count, 1)
+        self.assertIsNone(got["current_name"])
+
+    def test_a_failure_on_the_second_call_is_not_checked_not_a_match(self):
+        post = MagicMock(side_effect=[self._resp(self._body("fastapi/fastapi", 0, 0, 0)),
+                                      self._resp({"errors": [{"message": "boom"}]})])
+        lines, summary, counts = verify_pull.figures_section([row("tiangolo/fastapi")], "tok", now=NOW, post=post)
+        self.assertEqual(counts["not_checked"], 5)
+        self.assertIn("not checked", "\n".join(lines))
+
+    def test_the_report_says_the_counts_were_searched_under_the_current_name(self):
+        lines, summary, counts = verify_pull.figures_section(
+            [row("tiangolo/fastapi", merged=25, merged_cap=True, opened=3, closed=3, tickets_cap=True)],
+            "tok", now=NOW, post=self._two_step())
+        text = "\n".join(lines)
+        self.assertIn("| tiangolo/fastapi | repository name | tiangolo/fastapi | fastapi/fastapi | "
+                      "renamed or moved: counts searched under the current name |", text)
+        # The three search rows now compare against the real counts: lower bounds, consistent.
+        self.assertIn("| tiangolo/fastapi | PRs merged, 30d | ≥25 | 25 | consistent (lower bound) |", text)
+        self.assertEqual(counts["diverged"], 0)
+
+    def test_if_zeros_persist_under_the_current_name_the_divergence_still_shows(self):
+        # The rename would then not be the explanation, and the report must not hide that.
+        post = MagicMock(side_effect=[self._resp(self._body("fastapi/fastapi", 0, 0, 0)),
+                                      self._resp(self._body("fastapi/fastapi", 0, 0, 0))])
+        lines, summary, counts = verify_pull.figures_section(
+            [row("tiangolo/fastapi", merged=25, merged_cap=True, opened=3, closed=3, tickets_cap=True)],
+            "tok", now=NOW, post=post)
+        self.assertEqual(counts["diverged"], 3)
+        self.assertIn("diverged", summary)
+
+
 if __name__ == "__main__":
     unittest.main()

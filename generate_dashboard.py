@@ -30,8 +30,11 @@ import pulse_health
 import pulse_log
 import github_status_pull
 
-SCOPE_NOTE = ("Demonstration portfolio: five public open-source repositories, "
-              "pulled from GitHub's API. This is not data from any company's own projects.")
+DEFAULT_SCOPE_NOTE = ("Demonstration portfolio: five public open-source repositories, "
+                      "pulled from GitHub's API. This is not data from any company's own projects.")
+# A deployment sets its own in pulse_config.json ("scope_note"); see
+# github_status_pull.load_scope_note.
+SCOPE_NOTE = github_status_pull.load_scope_note() or DEFAULT_SCOPE_NOTE
 
 RISK_COLOR = {
     "critical": "#C1554A",
@@ -205,6 +208,24 @@ def render_cap_notes(rows):
     return "".join(items)
 
 
+def render_ci_notes(rows):
+    """Limits-panel items about where CI status came from. A row from before
+    the field existed (ci_source None) gets no claim either way."""
+    pulled = [r for r in rows if r["delivery_flag"] != "NO DATA (not pulled)"]
+    items = []
+    if any(r.get("ci_source") == github_status_pull.CI_SOURCE_ROLLUP for r in pulled):
+        items.append("<li>Check status is GitHub's own combined state for the latest commit on the default branch: "
+                     "every check run and status on that commit. One failing job, including one job in a build "
+                     "matrix, makes the commit failing. A commit with no checks or statuses is shown as having no CI.</li>")
+    fallback = [r["repo"] for r in pulled if r.get("ci_source") == github_status_pull.CI_SOURCE_REST]
+    if fallback:
+        items.append("<li>Check status for " + ", ".join(_e(n) for n in fallback) + " could not be read from GitHub's "
+                     f"combined state this cycle. It comes from a fallback reading of the first "
+                     f"{github_status_pull.CHECK_RUNS_PAGE_SIZE} check runs on the commit, review bots and scheduled "
+                     "jobs included, so it can miss a failing job and can count a bot as CI.</li>")
+    return "".join(items)
+
+
 def render_dashboard(rows, portfolio_position, decisions, health, generated_at, data_note):
     counts = {"critical": 0, "watch": 0, "clear": 0, "unknown": 0}
     for r in rows:
@@ -220,7 +241,7 @@ def render_dashboard(rows, portfolio_position, decisions, health, generated_at, 
     if counts["unknown"]:
         summary_bits.append(f'<span class="stat"><span class="dot" style="background:{RISK_COLOR["unknown"]}"></span>{counts["unknown"]} no data</span>')
     summary_html = "".join(summary_bits)
-    cap_notes_html = render_cap_notes(rows)
+    cap_notes_html = render_cap_notes(rows) + render_ci_notes(rows)
 
     rows_html = "\n".join(render_row(r) for r in rows)
     positions_html = "\n".join(render_position(r) for r in rows)
@@ -324,7 +345,7 @@ def render_dashboard(rows, portfolio_position, decisions, health, generated_at, 
       <div class="generated">generated {generated_at} UTC</div>
     </header>
     <p class="tagline">Delivery, CI, and ticket signal pulled directly from source, not collected through status updates. Last pull {pulled}.</p>
-    <div class="scope">{data_note}</div>
+    <div class="scope">{_e(data_note)}</div>
 
     <div class="headline">
       <div class="headline-label">Portfolio position</div>

@@ -490,6 +490,7 @@ class LiveIntegrationTests(unittest.TestCase):
             result["ci_status"],
             ("success", "failure", "pending", "no_ci_configured"),
         )
+        self.assertIn(result["ci_source"], (gsp.CI_SOURCE_ROLLUP, gsp.CI_SOURCE_REST))
 
     def test_live_dormant_repo_is_stale(self):
         result = gsp.pull_repo_status("octocat/Hello-World")
@@ -554,6 +555,7 @@ class PageLimitFlagTests(unittest.TestCase):
             return None
         with patch.object(gsp, "_get", side_effect=fake_get), \
              patch.object(gsp, "get_default_branch_last_commit", return_value=("sha1", self._iso(2))), \
+             patch.object(gsp, "_graphql", return_value=None), \
              patch.object(gsp, "get_ci_status", return_value="success"):
             return gsp.pull_repo_status("a/b")
 

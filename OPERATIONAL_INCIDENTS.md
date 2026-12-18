@@ -10,7 +10,7 @@ bugs before shipping it"; this file is "this ran for real, unsupervised,
 and here's what happened when it did." Different claims, kept in
 different files on purpose.
 
-**Current status: four entries, from the first hosted days (25 Nov to 4 Dec 2026).** The file
+**Current status: four entries, from the first hosted days (25 Nov to 4 Dec 2026); OP-3 carries an update to 18 Dec.** The file
 was created empty, and stayed empty until the project was hosted in a
 public GitHub repository (25 Nov 2026) and its scheduler had run on real
 ticks. All four entries below were found by reading the scheduler's
@@ -113,6 +113,39 @@ repeat.
   neither met. No pattern and no cause is claimed. The owner chose to keep
   GitHub's schedule and run the baseline by hand meanwhile (manual pull
   2 Dec 13:58Z).
+- **What followed (to 18 Dec, read on 18 Dec 2026):** the shortfall continued and
+  no cause has been found. From the cron change (1 Dec 18:29Z) to 18 Dec 09:44Z
+  there were 32 scheduled ticks in about 134 slots (about 24%). The bot has made
+  33 commits in the demo repository, which is those 32 ticks plus the one manual
+  run on 2 Dec (13:58Z, `66c6f13`). The owner asked on 18 Dec whether the arrivals
+  show a pattern, at about three in 24 hours. What the timings show:
+  - **Rate:** about 1.9 a day. Counted over trailing 24-hour windows, the mean is
+    1.94; 27% of windows hold 3 or more, 37% hold 1 or none,
+    the most in any window is 4. By period: 2.0 a day (2 to 7 Dec), 1.6 (8 to 12
+    Dec), 2.0 (13 to 17 Dec). "About three" fits a stretch on 5 to 7 Dec (ticks
+    near 02:30, 12:05 and 20:40Z for about two and a half days), which then broke
+    up; it is not the typical day.
+  - **Gaps:** median 11.2h between ticks, coefficient of variation 0.43.
+  - **Clock rhythm:** none. Time-of-day test (Rayleigh) p about 0.96.
+  - **Delay after a slot:** weak signs only. Seven ticks arrived 150 to 157
+    minutes after a slot (five at 05:53 to 05:59Z on 9, 11, 13, 16 and 17 Dec;
+    two at 02:56Z and 20:56Z on 4 and 5 Dec); chance would give about 1.6. The
+    slot-phase test gives p about 0.04. The 06:23Z slot delivered none of 17
+    (p about 0.01 taken alone, about 7% once the choice among 8 daily slots is
+    allowed for, so weak). Five ticks arrived within 16 to 25 minutes of a
+    slot, the latest two back to back on 18 Dec.
+  - **Effect on pulls:** the baseline is due 23h after a pull but is only acted on
+    when a tick arrives. Of the 10 gaps between the 11 pulls from 8 Dec 04:27Z to
+    18 Dec 00:42Z, 6 are over 24h and the longest is 32.7h; baseline pulls ran
+    2.4 to 9.7h past due. UTC days 10 and 12 Dec had no pull.
+  - **Decisions made on the ticks that did arrive were right:** all 28 tick
+    decisions between 8 and 18 Dec agree with the commit history of each
+    repository read on its default branch's own line (a first check that read
+    side-branch commit dates showed three apparent misses on `github/gitignore`
+    and was wrong, because that repository takes pull requests as merge commits).
+  - **Not established:** why GitHub delivers fewer ticks than the cron asks for,
+    or whether the delivery is regular enough for a pattern to be built on.
+    Nothing was built in response.
 - **Alert or monitoring change:** none yet. An external check that expects a
   ping every tick is the gap this exposed; it has not been built. The dashboard
   now shows scheduled ticks recorded against ticks asked for, read at the

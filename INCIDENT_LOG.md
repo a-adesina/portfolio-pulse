@@ -178,14 +178,16 @@ uses these figures:
 | By running something, preparing the private deployment (30 Nov 2026) | J | 1 |
 | By running something, on a real scheduled tick (2 Dec 2026) | M | 1 |
 | By running something, building the verifier's CI and count checks (8 Dec 2026) | N | 1 |
-| **Total found by running** | | **13** |
-| By reading or reasoning, not by the failure occurring (kept apart, not counted above) | C, E, G, H, I, K, L, O here; the install-step and state-persistence gaps in `SOW.md` criteria 9 and 10 | 10 |
+| By running something, on the first live report of those checks (18 Dec 2026) | R, S | 2 |
+| **Total found by running** | | **15** |
+| Observed on that same live report, cause not yet confirmed (kept apart, not counted above, and counted once its cause is shown) | Q | not counted |
+| By reading or reasoning, not by the failure occurring (kept apart, not counted above) | C, E, G, H, I, K, L, O, P here; the install-step and state-persistence gaps in `SOW.md` criteria 9 and 10 | 11 |
 
 Part A is a test-suite defect. Parts B and D are defects in
 `pulse_scheduler.py` that a hosted run exposed. Part C is a design flaw
 found by reasoning. Part E is a workflow defect found by reading and
 reproduced locally. Part G is a test-diagnostic defect found by reading
-the helper after a report misstated its own cause. Part H is a data-presentation defect found by reading the first CI-built dashboard against the code and the stored pull record, and found incomplete after the first fix when the second CI-built dashboard was read. Part I is a test-runner defect found by comparing what the runner loaded with the test files on disk. Parts A and F are test-suite defects. Part K is a scheduler design flaw found by reading the run log, and part L a wording defect found by reading the page and the scheduler's messages against the rule. Part M is a scheduler defect found on a real tick: a commit that a baseline pull had already read was flagged again. Part N is a test-isolation defect in the verifier's new tests, found the first time they ran. Part O is a headline wording defect found by reading the 8 Dec page. Each of A, B, D, F, M and N has a permanent regression test (for A, a corrected test).
+the helper after a report misstated its own cause. Part H is a data-presentation defect found by reading the first CI-built dashboard against the code and the stored pull record, and found incomplete after the first fix when the second CI-built dashboard was read. Part I is a test-runner defect found by comparing what the runner loaded with the test files on disk. Parts A and F are test-suite defects. Part K is a scheduler design flaw found by reading the run log, and part L a wording defect found by reading the page and the scheduler's messages against the rule. Part M is a scheduler defect found on a real tick: a commit that a baseline pull had already read was flagged again. Part N is a test-isolation defect in the verifier's new tests, found the first time they ran. Part O is a headline wording defect found by reading the 8 Dec page, and part P a singular-versus-plural defect in its opening sentence, found by reading a one-repository page on 9 Dec. Parts R and S are two defects in how the pull read CI status, found by the verifier's first live report on 18 Dec and then explained from the raw responses; part Q is a third divergence on that report whose likely cause is a renamed repository and whose cause is not yet confirmed. Each of A, B, D, F, M, N, R and S has a permanent regression test (for A, a corrected test); Q has tests for its handling, but they cannot show that the rename was the cause.
 
 ### A. The live CI test (test-suite defect)
 
@@ -624,14 +626,134 @@ the helper after a report misstated its own cause. Part H is a data-presentation
 
 ---
 
+### P. The headline opened "Of 1 tracked projects, 0 are active and 1 have gone stale" (wording defect, found by reading)
+
+- **What was seen (9 Dec 2026):** rendering the page for a one-repository
+  deployment, from a synthetic record built only to exercise the rendering
+  (not live data). The opening sentence used the plural unconditionally. The
+  demo has five projects, so it never showed.
+- **Why it matters:** the first sentence a reader of a single-repository
+  deployment sees was ungrammatical. Wording only; no figure was wrong.
+- **How it was found:** reading the rendered page while preparing a
+  single-repository copy.
+- **Fix:** the count noun, "is"/"are" and "has"/"have" now follow the
+  numbers. Tests: `SingularAndPluralOpeningTests` (4), including that the
+  5-project wording of 8 Dec is unchanged.
+- **Not counted among those found by running:** nothing failed.
+
+---
+
+### Q. The verifier's search counts came back as zero for a repository that has been renamed (verifier defect, observed on a real run, cause not yet confirmed)
+
+- **What was seen (18 Dec 2026):** the first live report of the verifier's CI and
+  count checks (the run that pulled at 00:42Z). For `tiangolo/fastapi` the
+  independent merged-PR, tickets-opened and tickets-closed counts were all 0,
+  against the pull's at least 25, at least 3 and at least 3: three DIVERGES.
+  On the same query CI status and open issues matched, and for the other four
+  repositories the search counts matched exactly.
+- **Likely cause, not confirmed:** the repository now lives at `fastapi/fastapi`.
+  `git ls-remote` returns the same head commit (`be15411…`) under both names,
+  GitHub's `fastapi` organisation page lists `fastapi/fastapi`, and the
+  repository's own history has a commit renaming its links from `tiangolo/fastapi`
+  to `fastapi/fastapi`. A lookup by the old name is redirected; the `repo:`
+  filter in a search is not known to be, and zero results fit that. The
+  redirect and the search behaviour were not observed directly.
+- **The pull's side of it:** the pull read at least 25 merged PRs. Git shows 35
+  commits on `main`'s own line in the 14-day window, which is consistent
+  with that. It is a plausibility check, not a count of PRs, so it shows the
+  verifier's 0 is the doubtful side without proving the pull's figure.
+- **Fix (built 18 Dec, not yet deployed):** the query now asks for the
+  repository's current name. If it differs from the configured one, the
+  searches are run again under the current name, and the report adds a line
+  saying so. If the zeros persist under the current name, the divergence still
+  shows, so the next hosted report settles the cause either way. Seven tests
+  (`RenamedRepositoryTests`), among them the persisting-zeros case and a
+  failure on the second call being "not checked", not a match.
+- **Why it matters beyond the demo:** a renamed or transferred repository is
+  ordinary in a real organisation, and the verifier would have reported it as a
+  pull error every cycle.
+- **Not counted among those found by running:** the divergence was observed, but
+  its cause is not shown. It is counted once a hosted report shows the counts
+  under the current name.
+
+---
+
+### R. The pull's CI status read only the first 30 check runs, so a failing job was missed (data defect, found by running)
+
+- **What was seen (18 Dec 2026):** the same report. For `psf/requests` the pull
+  recorded CI `success`; GitHub's combined state for the same commit
+  was `failure`. The page said "The latest
+  commit passed its checks."
+- **Cause, shown from the raw responses:** the commit has 54 check runs. The
+  pull's request named no page size, so GitHub returned its default of 30,
+  all `success`. The one failing run, `urllib3 1.x`, a job of the
+  3 Dec 22:56Z push, was the 54th of 54 and was never read. The legacy status
+  endpoint returned no statuses. Two other explanations offered when the
+  divergence first appeared (only `failure` and `timed_out` counting as
+  failing, and legacy statuses being ignored) were checked against the saved
+  responses and do not apply here.
+- **Why it matters:** the commit had a red job and the page said it passed. Of
+  the 30 runs the pull read, 15 were a daily `action` job, 7 were Dependabot
+  and 6 were jobs of the push itself, so on a commit that stays at the head,
+  recurring jobs can crowd the push's own jobs out of the first page.
+- **Duration, not established:** only the 18 Dec 00:42Z report was read. The
+  nine other hosted pulls since 9 Dec were not, so how long `psf/requests`
+  has been recorded as passing is not known.
+- **How it was found:** the verifier's first live run, then GitHub's REST
+  responses for the two commits (check runs and statuses for each) and a
+  100-per-page listing of the `psf/requests` check runs, downloaded by the
+  owner and read on 18 Dec.
+- **Fix (built 18 Dec, not yet deployed or seen on a hosted run):** the pull now
+  asks GitHub for the combined state of the exact commit it just read
+  (`statusCheckRollup`, through GraphQL), which covers every check run and
+  status on it. Each record carries `ci_source` (`graphql_rollup` or
+  `rest_check_runs`). When the rollup cannot be read (no token, an error, a
+  commit not shown) the old REST reading is the fallback, now with a page size
+  of 100, labelled as such; the page names any repository that used it. A
+  second path through the same data (the verifier) still reads the rollup, so
+  for CI status that check now tests the pull's plumbing and mapping rather
+  than an independent definition.
+- **Tests:** `tests/test_ci_rollup.py` (19), including the two real shapes
+  (`test_requests_one_failing_job_beyond_the_first_page`), the token being sent
+  only in a header, no request when there is no token, every failure mode
+  falling back and saying so, and a whole-suite run with a token set in the
+  environment showing that no test other than the three deliberate live ones
+  reaches the network (the trap of defect N).
+- **Counted by the same rule as J and M:** found by running.
+
+---
+
+### S. Review-bot check runs were counted as CI (data defect, found by running)
+
+- **What was seen (18 Dec 2026):** the same report. For `octocat/Hello-World`
+  the pull recorded CI `success`; GitHub's combined
+  state for it is none (`no_ci_configured`). The page said the latest commit
+  passed its checks. The open item "Hello-World's recorded `success` is
+  unverified" is closed: it was wrong as a statement about CI.
+- **Cause, shown from the raw responses:** the commit has 7 check runs, all named
+  `copilot-pull-request-reviewer`, all `success`, dated 25 Jun to 8 Dec 2026,
+  and no legacy statuses. The pull treated any check run as CI. GitHub's
+  rollup does not include them (it is null). Why it leaves them out is not
+  known, and that every non-CI run is left out of the rollup is not shown: only
+  this case was seen.
+- **Why it matters:** a position line on the page rested on an AI review bot.
+- **Fix:** the same as R; the rollup is the primary reading. Test:
+  `test_hello_world_review_bot_runs_are_not_ci`, which also pins the old wrong
+  answer so the difference is on record.
+- **Counted by the same rule as J and M:** found by running.
+
+---
+
 ## What this log is, and isn't
 
-Thirteen real defects across this build, its first hosted days, the
+Fifteen real defects across this build, its first hosted days, the
 private-deployment preparation, the first scheduled ticks after it and the
 verifier's CI and count checks (six before hosting, four in the first
-hosted days, one on 30 Nov, one on 2 Dec, one on 8 Dec), zero of them
-hypothetical, each closed with a fix and a permanent regression test. Ten
-further gaps found by reading or reasoning are
+hosted days, one on 30 Nov, one on 2 Dec, one on 8 Dec, two on 18 Dec), zero
+of them hypothetical, each closed with a fix and a permanent regression
+test (the two from 18 Dec are fixed in the build, not yet seen on a hosted
+run). One further divergence, Q, is recorded and not counted until its
+cause is shown. Eleven further gaps found by reading or reasoning are
 recorded separately and not counted. This is not evidence
 that the system is now defect-free — `GAP_ANALYSIS.md` names a long list
 of things that have never been exercised at all (concurrency, real

@@ -75,7 +75,7 @@ ranking:
 | Gap | Severity | Why it matters | Current state |
 |---|---|---|---|
 | Tests not wired to CI | ~~P1~~ **Addressed** | Tests only run when someone remembers to run them locally, not on every change | `.github/workflows/tests.yml` runs the suite on every push/PR across Python 3.10-3.12, using the Actions-provided token so live integration tests get a real chance to run, not just skip; verified running in a real hosted repo from 25 Nov 2026 (first run red on a test defect, since fixed; green on all three versions), see §6 and §10 |
-| No coverage measurement | P2 | 313 tests sounds substantial; the actual percentage of the codebase they exercise is unmeasured | No coverage tool configured |
+| No coverage measurement | P2 | 352 tests sounds substantial; the actual percentage of the codebase they exercise is unmeasured | No coverage tool configured |
 | Renderers and MCP tool wrappers untested by test code | ~~P1~~ **Partially addressed** | `generate_report.py`, `generate_dashboard.py`, and `mcp_server.py`'s tool logic were verified manually and visually, not by automated tests | `generate_dashboard.py` now has render tests (`tests/test_dashboard_render.py`: no spend on the page, no stale claims, text from data files escaped, wording checks). `generate_report.py` and the MCP tool wrappers are still verified once, not regression-protected |
 | No evaluation framework for the agent layer | ~~P1~~ **Partially addressed** | Nothing systematically checked the agent's scaffolding, let alone whether its live judgment stays grounded in tool results over time | `tests/test_agent_eval.py` drives the real `mcp_server.py` subprocess through `agent_client.py`'s real tool-use loop with a scripted model, and already caught two real bugs (see `INCIDENT_LOG.md` #5–#6). This tests the scaffolding the model runs on (tool-schema conversion, multi-round orchestration, structured errors, the call cap) — it does NOT test a live model's actual judgment, which still requires a credential and remains fully untested. Don't let "there's an eval suite now" become "the agent is evaluated" |
 | Never tested at real scale | P2 | Five repos, not forty; no load testing performed | Fixture-scale only |
@@ -356,9 +356,10 @@ The project was published to a public GitHub repository and the
 `unattended-pull` job ran on real ticks. This section records what was
 observed, what went wrong, and what is still unobserved, in the same
 three-way split used elsewhere in this project. The count of defects found
-is reconciled in `INCIDENT_LOG.md` and quoted here: thirteen found by running
-(six before hosting, four after, one on 30 Nov, one on 2 Dec, one on 8 Dec) and ten found by reading or
-reasoning.
+is reconciled in `INCIDENT_LOG.md` and quoted here: fifteen found by running
+(six before hosting, four after, one on 30 Nov, one on 2 Dec, one on 8 Dec, two on 18 Dec) and eleven found by reading or
+reasoning. A sixteenth observation from 18 Dec, Q, is recorded and not counted
+until its cause is shown.
 
 **Observed, in the hosted environment:**
 
@@ -406,16 +407,16 @@ because a baseline pull had read fastapi's new commit without saving its
 SHA (`INCIDENT_LOG.md` part M, `OPERATIONAL_INCIDENTS.md` OP-4). Fixed on
 3 Dec; like the other two it raised no alert, since the run succeeded.
 
-**Still unobserved:** the verifier's CI status and count checks against the live GraphQL API (built 8 Dec 2026, mocked tests only); `pulse_alert.py` firing or a webhook delivering; a
+**Still unobserved:** the pull's own CI rollup reading (built 18 Dec 2026, mocked tests and a network-spy run only) and fastapi's counts under its current name (Q); the verifier's CI status and count checks have run live once (18 Dec 00:42Z, 25 figure rows: 15 match, 5 consistent lower bounds, 5 diverge); `pulse_alert.py` firing or a webhook delivering; a
 live model; and whether the 28 Nov counts reached the page limit (that pull
 did not record it; the flags exist from 29 Nov). Scheduled ticks have not
 landed on the cron slots: from 28 Nov to the cron change, 6 ticks in 12
 slots; since the change to every 3 hours (1 Dec 18:29Z), 3 ticks in 22
 slots as of 13:13Z on 4 Dec. A slot with no tick may have been late, not
 dropped. The denser cron did not bring proportionally more ticks, and the
-reason is not established (`OPERATIONAL_INCIDENTS.md` OP-3).
+reason is not established (`OPERATIONAL_INCIDENTS.md` OP-3). Update to 18 Dec (read on 18 Dec 2026): 32 scheduled ticks in about 134 slots since the cron change, about 1.9 a day with no clock rhythm and no cause found (`OPERATIONAL_INCIDENTS.md` OP-3); 11 pulls from 8 Dec 04:27Z to 18 Dec 00:42Z, all five repos each time, decisions agreeing with the commit history in 28 of 28 comparisons; 6 of the 10 gaps between those pulls over 24h, the longest 32.7h.
 
-**Scale of the evidence:** about nine days of hosted operation (25 Nov to 4 Dec 2026),
+**Scale of the evidence:** about three weeks of hosted operation (25 Nov to 18 Dec 2026; the detailed observations above are to 4 Dec, with later ones in `OPERATIONAL_INCIDENTS.md` OP-3),
 against a bar of weeks. This section closes the gap between "never run in
 a hosted repo" and "has run in one"; it does not close the gap to "has run
 unattended for a real stretch of time".

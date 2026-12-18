@@ -160,6 +160,8 @@ def build_rows(github_data, budget_data, include_budget=True):
             row["days_since_commit"] = gh["days_since_last_commit"]
             row["delivery_flag"] = "STALE" if gh["stale"] else "active"
             row["ci_status"] = gh.get("ci_status", "unknown")
+            # None means the pull predates the field (REST reading, first page only).
+            row["ci_source"] = gh.get("ci_source")
             row["tickets_opened"] = gh.get("tickets_opened_recent", 0)
             row["tickets_closed"] = gh.get("tickets_closed_recent", 0)
             row["ticket_net"] = row["tickets_opened"] - row["tickets_closed"]
@@ -177,6 +179,7 @@ def build_rows(github_data, budget_data, include_budget=True):
             row["open_issues"] = row["prs_merged_30d"] = row["days_since_commit"] = None
             row["delivery_flag"] = "NO DATA (not pulled)"
             row["ci_status"] = "unknown"
+            row["ci_source"] = None
             row["tickets_opened"] = row["tickets_closed"] = row["ticket_net"] = None
             row["open_issues_capped"] = row["tickets_capped"] = row["prs_merged_capped"] = None
             row["code_health"] = "NO DATA"
@@ -301,7 +304,8 @@ def interpret_portfolio(rows):
     attention = [r["repo"] for r in rows if r["risk_tier"] in ("critical", "watch")]
 
     parts = []
-    parts.append(f"Of {total} tracked projects, {active} are active and {stale} have gone stale.")
+    parts.append(f"Of {_n(total, 'tracked project')}, {active} {'is' if active == 1 else 'are'} active "
+                 f"and {stale} {'has' if stale == 1 else 'have'} gone stale.")
     if broken:
         parts.append(f"{_n(broken, 'project')} {_are(broken)} currently failing CI checks and {'needs' if broken == 1 else 'need'} immediate attention.")
     if unmonitored:

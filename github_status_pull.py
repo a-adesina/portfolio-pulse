@@ -100,6 +100,32 @@ def load_tracked_repos(path=None):
     return list(repos)
 
 
+# The page's scope note says what the data is. The demo's wording ("five
+# public open-source repositories ... not data from any company's own
+# projects") is wrong for any other deployment, so a deployment can set its
+# own in the same file: {"scope_note": "..."}. Absent means the demo wording.
+SCOPE_NOTE_MAX_CHARS = 400
+
+
+def load_scope_note(path=None):
+    """Returns the optional `scope_note` from the config file, stripped, or
+    None when the key is absent. A present but empty, non-string or overlong
+    value is an error, not a silent fall-back to the demo wording."""
+    path = path or CONFIG_PATH
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"Pulse config not found at {path}.")
+    with open(path) as f:
+        config = json.load(f)
+    note = config.get("scope_note") if isinstance(config, dict) else None
+    if note is None:
+        return None
+    if not isinstance(note, str) or not note.strip():
+        raise ValueError(f"{path}: 'scope_note' must be a non-empty string.")
+    if len(note.strip()) > SCOPE_NOTE_MAX_CHARS:
+        raise ValueError(f"{path}: 'scope_note' is over {SCOPE_NOTE_MAX_CHARS} characters.")
+    return note.strip()
+
+
 TRACKED_REPOS = load_tracked_repos()
 
 API_BASE = "https://api.github.com"
@@ -204,14 +230,25 @@ def get_default_branch_last_commit(owner_repo, default_branch):
 
 
 def get_ci_status(owner_repo, sha):
-    """Checks the modern Checks API first (what GitHub Actions populates),
+    """The REST reading of CI status, now the FALLBACK (see get_ci_reading).
+    Checks the modern Checks API first (what GitHub Actions populates),
     falls back to the legacy combined-status API (third-party CI like
     older Travis/CircleCI setups). Returns one of:
-    'success' | 'failure' | 'pending' | 'no_ci_configured'"""
+    'success' | 'failure' | 'pending' | 'no_ci_configured'
+
+    Two limits, both found by the first live verifier report (18 Dec 2026)
+    and both the reason this is no longer the primary reading:
+    it sees only the first CHECK_RUNS_PAGE_SIZE check runs (psf/requests had
+    54 on its head commit; the one failing job was the 54th and was never
+    read), and it counts every check run as CI, including review bots and
+    scheduled housekeeping jobs (octocat/Hello-World's only check runs were
+    seven Copilot review runs, which produced 'success' for a 2012 commit
+    with no CI at all)."""
     if not sha:
         return "no_ci_configured"
 
-    check_runs = _get(f"{API_BASE}/repos/{owner_repo}/commits/{sha}/check-runs")
+    check_runs = _get(f"{API_BASE}/repos/{owner_repo}/commits/{sha}/check-runs",
+                      params={"per_page": CHECK_RUNS_PAGE_SIZE})
     runs = (check_runs or {}).get("check_runs", [])
     if runs:
         conclusions = [r.get("conclusion") for r in runs]
@@ -229,6 +266,98 @@ def get_ci_status(owner_repo, sha):
         return state if state in ("success", "failure", "pending") else "no_ci_configured"
 
     return "no_ci_configured"
+
+
+GRAPHQL_URL = f"{API_BASE}/graphql"
+
+# How the pull's CI status was obtained, recorded on every row so a reader
+# (and the page) can tell GitHub's own aggregate from the weaker fallback.
+CI_SOURCE_ROLLUP = "graphql_rollup"
+CI_SOURCE_REST = "rest_check_runs"
+CHECK_RUNS_PAGE_SIZE = 100
+
+# GitHub's combined state for ONE commit (every check run and status on it).
+# Asked for by the commit the pull already read, so the status and the commit
+# date describe the same commit.
+CI_ROLLUP_QUERY = """
+query($owner: String!, $name: String!, $oid: GitObjectID!) {
+  repository(owner: $owner, name: $name) {
+    object(oid: $oid) {
+      ... on Commit {
+        statusCheckRollup { state }
+      }
+    }
+  }
+}
+"""
+
+_ROLLUP_TO_CI = {
+    "SUCCESS": "success",
+    "FAILURE": "failure",
+    "ERROR": "failure",
+    "PENDING": "pending",
+    "EXPECTED": "pending",
+}
+
+
+def _graphql(query, variables):
+    """One GraphQL call. Returns the response's `data` dict, or None on ANY
+    problem (no token, network error, non-200, GraphQL errors, bad shape).
+    None is not an answer; the caller falls back and says so. GraphQL does
+    not answer anonymously, so with no token no request is made at all."""
+    headers = _headers()
+    if "Authorization" not in headers:
+        return None
+    try:
+        resp = requests.post(GRAPHQL_URL, json={"query": query, "variables": variables},
+                             headers=headers, timeout=15)
+    except requests.exceptions.RequestException as e:
+        print(f"  ! GraphQL request failed ({e.__class__.__name__}), using the REST fallback.", file=sys.stderr)
+        return None
+    if resp.status_code != 200:
+        print(f"  ! GraphQL HTTP {resp.status_code}, using the REST fallback.", file=sys.stderr)
+        return None
+    try:
+        body = resp.json()
+    except ValueError:
+        return None
+    if not isinstance(body, dict) or body.get("errors") or not isinstance(body.get("data"), dict):
+        print("  ! GraphQL returned errors or an unexpected shape, using the REST fallback.", file=sys.stderr)
+        return None
+    return body["data"]
+
+
+def get_ci_rollup(owner_repo, sha):
+    """GitHub's own combined CI state for this commit, mapped onto the pull's
+    four values, or None when it could not be read (so the caller can fall
+    back). A commit with no check runs and no statuses has a null rollup,
+    which is a real answer: 'no_ci_configured'."""
+    if not sha or "/" not in owner_repo:
+        return None
+    owner, name = owner_repo.split("/", 1)
+    data = _graphql(CI_ROLLUP_QUERY, {"owner": owner, "name": name, "oid": sha})
+    if data is None:
+        return None
+    repo = data.get("repository")
+    obj = repo.get("object") if isinstance(repo, dict) else None
+    if not isinstance(obj, dict) or "statusCheckRollup" not in obj:
+        return None  # commit not visible, or not a commit
+    rollup = obj["statusCheckRollup"]
+    if rollup is None:
+        return "no_ci_configured"
+    if not isinstance(rollup, dict):
+        return None
+    return _ROLLUP_TO_CI.get(rollup.get("state"))  # unknown state -> None -> fallback
+
+
+def get_ci_reading(owner_repo, sha):
+    """(ci_status, ci_source). GitHub's rollup when it can be read; otherwise
+    the REST reading, labelled as such so the page does not claim more than
+    it knows."""
+    status = get_ci_rollup(owner_repo, sha)
+    if status is not None:
+        return status, CI_SOURCE_ROLLUP
+    return get_ci_status(owner_repo, sha), CI_SOURCE_REST
 
 
 def get_ticket_activity(owner_repo, window_days):
@@ -299,7 +428,7 @@ def pull_repo_status(owner_repo):
     staleness_days = days_since(last_commit_date)
     is_stale = staleness_days is not None and staleness_days > STALENESS_THRESHOLD_DAYS
 
-    ci_status = get_ci_status(owner_repo, last_commit_sha)
+    ci_status, ci_source = get_ci_reading(owner_repo, last_commit_sha)
 
     # GitHub quirk, same as before: /issues returns PRs too; filter on the
     # pull_request key's presence for a clean open-issue count.
@@ -337,7 +466,8 @@ def pull_repo_status(owner_repo):
 
     pulse_log.log_event(
         _CURRENT_RUN_ID, "repo_pull_succeeded", repo=owner_repo,
-        stale=is_stale, ci_status=ci_status, days_since_commit=staleness_days,
+        stale=is_stale, ci_status=ci_status, ci_source=ci_source,
+        days_since_commit=staleness_days,
         open_issues=len(open_issues),
     )
 
@@ -348,6 +478,7 @@ def pull_repo_status(owner_repo):
         "days_since_last_commit": staleness_days,
         "stale": is_stale,
         "ci_status": ci_status,
+        "ci_source": ci_source,
         "open_issues": len(open_issues),
         "tickets_opened_recent": tickets_opened,
         "tickets_closed_recent": tickets_closed,

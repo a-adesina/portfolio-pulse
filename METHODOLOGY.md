@@ -99,7 +99,21 @@ seeing, not noise from an arbitrary window size.
 
 ## Code health / CI status
 
-**Calculation:** the latest commit on the default branch is checked two
+**Calculation (from 18 Dec 2026):** with a token, the pull asks GitHub for the
+combined state of the exact commit it read (`statusCheckRollup` in
+GraphQL): SUCCESS, FAILURE or ERROR, PENDING or EXPECTED, or none. This covers
+every check run and status on that commit and is GitHub's own answer, not the
+pull's mapping of them. A commit with no rollup is `no_ci_configured`, which
+is what GitHub says for `octocat/Hello-World`, whose only check runs are a
+review bot's. Each record carries `ci_source`: `graphql_rollup`, or
+`rest_check_runs` when the rollup could not be read (no token, an HTTP or
+GraphQL error, a commit GitHub does not show), and the dashboard names any
+repo read by the fallback. The rest of this section describes that fallback,
+which was the whole method until 18 Dec and had two limits found on a live
+verifier report (a first page of 30 check runs was read as the whole commit,
+now 100 per page; and any check run counted as CI, including review bots).
+
+**Fallback calculation:** the latest commit on the default branch is checked two
 ways, in order. First, the modern Checks API
 (`/repos/{owner}/{repo}/commits/{sha}/check-runs`), what GitHub Actions
 actually populates. If any check run's conclusion is `failure` or

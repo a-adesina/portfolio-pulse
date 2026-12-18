@@ -684,5 +684,30 @@ class HeadlineNamesTheProjectsThatMovedTests(unittest.TestCase):
             self.assertNotIn(repo, grew_clause)
 
 
+class SingularAndPluralOpeningTests(unittest.TestCase):
+    """Found on 9 Dec 2026 rendering a one-repository deployment:
+    'Of 1 tracked projects, 0 are active and 1 have gone stale.'"""
+
+    def _open(self, *specs):
+        return pulse_core.interpret_portfolio(_rows(*specs)).split(" Ticket")[0]
+
+    def test_one_active_project(self):
+        self.assertTrue(self._open(dict(repo="a/a")).startswith(
+            "Of 1 tracked project, 1 is active and 0 have gone stale."))
+
+    def test_one_stale_project(self):
+        self.assertTrue(self._open(dict(repo="a/a", stale=True, days_since_commit=40)).startswith(
+            "Of 1 tracked project, 0 are active and 1 has gone stale."))
+
+    def test_several_projects_keep_the_plural(self):
+        text = self._open(dict(repo="a/a"), dict(repo="b/b"), dict(repo="c/c", stale=True, days_since_commit=40))
+        self.assertTrue(text.startswith("Of 3 tracked projects, 2 are active and 1 has gone stale."))
+
+    def test_the_8_dec_wording_is_unchanged(self):
+        text = self._open(*[dict(repo=f"r/{i}", stale=(i < 2), days_since_commit=40 if i < 2 else 3)
+                            for i in range(5)])
+        self.assertTrue(text.startswith("Of 5 tracked projects, 3 are active and 2 have gone stale."))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

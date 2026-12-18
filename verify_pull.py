@@ -166,6 +166,7 @@ GRAPHQL_URL = "https://api.github.com/graphql"
 FIGURES_QUERY = """
 query($owner: String!, $name: String!, $merged: String!, $opened: String!, $closed: String!) {
   repository(owner: $owner, name: $name) {
+    nameWithOwner
     openIssues: issues(states: OPEN) { totalCount }
     defaultBranchRef {
       target {
@@ -198,8 +199,8 @@ def _iso(dt):
     return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def independent_figures(owner_repo, token, now=None, post=None):
-    """One GraphQL query for one repository. Raises RuntimeError, with a
+def _figures_once(owner_repo, token, now=None, post=None):
+    """One GraphQL query for one repository name. Raises RuntimeError, with a
     short reason, on anything other than a well-formed answer.
 
     Windows match the pull's own: it counts a merge as recent when
@@ -241,6 +242,7 @@ def independent_figures(owner_repo, token, now=None, post=None):
             raise RuntimeError("repository not visible to this token")
         head = (repo.get("defaultBranchRef") or {}).get("target") or {}
         return {
+            "canonical_name": repo.get("nameWithOwner"),
             "head": head.get("oid"),
             "rollup": (head.get("statusCheckRollup") or {}).get("state"),
             "open_issues": int(repo["openIssues"]["totalCount"]),
@@ -250,6 +252,29 @@ def independent_figures(owner_repo, token, now=None, post=None):
         }
     except (KeyError, TypeError, ValueError):
         raise RuntimeError("unexpected GraphQL response shape") from None
+
+
+def independent_figures(owner_repo, token, now=None, post=None):
+    """The independent figures for one tracked repository.
+
+    A repository that has been renamed or moved to another owner keeps
+    working under its old name for lookups (GitHub redirects them), but the
+    first live report (18 Dec 2026) showed every search count as 0 for
+    tiangolo/fastapi, which now lives at fastapi/fastapi, while the lookups
+    on the same query matched. So when GitHub reports a current name that
+    differs from the configured one, the query is run again under the
+    current name and that answer is used, with `current_name` set so the
+    report can say so. If the names agree, nothing changes. If the zeros
+    persist under the current name, the rename was not the cause."""
+    first = _figures_once(owner_repo, token, now=now, post=post)
+    current = first.pop("canonical_name", None)
+    if isinstance(current, str) and current.count("/") == 1 and current.lower() != owner_repo.lower():
+        second = _figures_once(current, token, now=now, post=post)
+        second.pop("canonical_name", None)
+        second["current_name"] = current
+        return second
+    first["current_name"] = None
+    return first
 
 
 def compare_ci(recorded, rollup):
@@ -320,6 +345,9 @@ def figures_section(results, token, now=None, post=None):
                 counts["not_checked"] += 1
             else:
                 counts["ok"] += 1
+        if ind.get("current_name"):
+            lines.append(f"| {repo} | repository name | {repo} | {ind['current_name']} | "
+                         "renamed or moved: counts searched under the current name |")
         if ind.get("head"):
             lines.append(f"| {repo} | head commit checked | — | {ind['head'][:7]} | — |")
 
