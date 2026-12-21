@@ -2,7 +2,7 @@
   {
     "repo": "tiangolo/fastapi",
     "default_branch": "master",
-    "last_commit_date": "2026-12-21T07:34:12Z",
+    "last_commit_date": "2026-12-21T14:33:44Z",
     "days_since_last_commit": 0,
     "stale": false,
     "ci_status": "success",
@@ -20,7 +20,7 @@
     "repo": "pallets/flask",
     "default_branch": "main",
     "last_commit_date": "2026-10-30T15:05:20Z",
-    "days_since_last_commit": 51,
+    "days_since_last_commit": 52,
     "stale": true,
     "ci_status": "success",
     "ci_source": "graphql_rollup",
@@ -61,7 +61,7 @@
     "open_issues": 0,
     "tickets_opened_recent": 0,
     "tickets_closed_recent": 0,
-    "prs_merged_last_30d": 14,
+    "prs_merged_last_30d": 13,
     "open_issues_capped": false,
     "tickets_capped": false,
     "prs_merged_capped": false,
@@ -75,13 +75,13 @@
     "stale": true,
     "ci_status": "no_ci_configured",
     "ci_source": "graphql_rollup",
-    "open_issues": 94,
+    "open_issues": 95,
     "tickets_opened_recent": 90,
     "tickets_closed_recent": 2,
     "prs_merged_last_30d": 0,
     "open_issues_capped": true,
     "tickets_capped": true,
     "prs_merged_capped": true,
-    "open_issues_total_field_includes_prs": 7757
+    "open_issues_total_field_includes_prs": 7759
   }
 ]
