@@ -1,12 +1,12 @@
 {
   "should_pull": false,
   "reason": "not_due",
-  "checked_at": "2026-12-23T10:15:43Z",
+  "checked_at": "2026-12-23T19:03:53Z",
   "pulls_in_last_24h": 2,
   "cap": 3,
   "last_pull_at": "2026-12-23T01:27:15Z",
   "changed_repos": [],
   "unknown_repos": [],
-  "reason_detail": "only 8.8h since the last pull (< 23h, the 24h baseline less 1h grace for late ticks) and no change detected (or no repos were given to check).",
+  "reason_detail": "only 17.6h since the last pull (< 23h, the 24h baseline less 1h grace for late ticks) and no change detected (or no repos were given to check).",
   "trigger": "schedule"
 }
