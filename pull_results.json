@@ -2,7 +2,7 @@
   {
     "repo": "tiangolo/fastapi",
     "default_branch": "master",
-    "last_commit_date": "2026-12-24T22:00:15Z",
+    "last_commit_date": "2026-12-25T09:50:11Z",
     "days_since_last_commit": 0,
     "stale": false,
     "ci_status": "success",
@@ -10,11 +10,11 @@
     "open_issues": 1,
     "tickets_opened_recent": 0,
     "tickets_closed_recent": 0,
-    "prs_merged_last_30d": 21,
+    "prs_merged_last_30d": 23,
     "open_issues_capped": false,
     "tickets_capped": true,
     "prs_merged_capped": true,
-    "open_issues_total_field_includes_prs": 46
+    "open_issues_total_field_includes_prs": 48
   },
   {
     "repo": "pallets/flask",
@@ -65,7 +65,7 @@
     "open_issues_capped": false,
     "tickets_capped": false,
     "prs_merged_capped": false,
-    "open_issues_total_field_includes_prs": 26
+    "open_issues_total_field_includes_prs": 27
   },
   {
     "repo": "octocat/Hello-World",
