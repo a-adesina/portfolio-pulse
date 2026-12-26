@@ -1,9 +1,14 @@
 {
-  "should_pull": false,
-  "reason": "cap_reached",
-  "checked_at": "2026-12-25T18:45:53Z",
-  "pulls_in_last_24h": 3,
+  "should_pull": true,
+  "reason": "priority_change_detected",
+  "checked_at": "2026-12-26T01:15:44Z",
+  "pulls_in_last_24h": 2,
   "cap": 3,
-  "reason_detail": "3 pulls already in the trailing 24h window, at the cap of 3. This wins over baseline and priority both.",
+  "last_pull_at": "2026-12-25T10:42:14Z",
+  "changed_repos": [
+    "tiangolo/fastapi"
+  ],
+  "unknown_repos": [],
+  "reason_detail": "only 14.6h since the last pull (< 23h, the 24h baseline less 1h grace for late ticks), but a change was detected on 1 tracked repo(s) (tiangolo/fastapi) and the cap allows one more pull.",
   "trigger": "schedule"
 }
