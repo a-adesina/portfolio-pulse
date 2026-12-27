@@ -1,14 +1,12 @@
 {
-  "should_pull": true,
-  "reason": "priority_change_detected",
-  "checked_at": "2026-12-26T21:57:08Z",
+  "should_pull": false,
+  "reason": "not_due",
+  "checked_at": "2026-12-27T05:53:37Z",
   "pulls_in_last_24h": 1,
   "cap": 3,
-  "last_pull_at": "2026-12-26T01:15:45Z",
-  "changed_repos": [
-    "psf/requests"
-  ],
+  "last_pull_at": "2026-12-26T21:57:09Z",
+  "changed_repos": [],
   "unknown_repos": [],
-  "reason_detail": "only 20.7h since the last pull (< 23h, the 24h baseline less 1h grace for late ticks), but a change was detected on 1 tracked repo(s) (psf/requests) and the cap allows one more pull.",
+  "reason_detail": "only 7.9h since the last pull (< 23h, the 24h baseline less 1h grace for late ticks) and no change detected (or no repos were given to check).",
   "trigger": "schedule"
 }
