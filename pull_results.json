@@ -53,7 +53,7 @@
   {
     "repo": "github/gitignore",
     "default_branch": "main",
-    "last_commit_date": "2026-12-30T23:39:28Z",
+    "last_commit_date": "2026-12-31T00:25:06Z",
     "days_since_last_commit": 0,
     "stale": false,
     "ci_status": "success",
@@ -65,7 +65,7 @@
     "open_issues_capped": false,
     "tickets_capped": false,
     "prs_merged_capped": true,
-    "open_issues_total_field_includes_prs": 28
+    "open_issues_total_field_includes_prs": 21
   },
   {
     "repo": "octocat/Hello-World",
