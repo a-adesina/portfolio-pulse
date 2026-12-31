@@ -1,14 +1,9 @@
 {
-  "should_pull": true,
-  "reason": "priority_change_detected",
-  "checked_at": "2026-12-31T06:35:59Z",
-  "pulls_in_last_24h": 2,
+  "should_pull": false,
+  "reason": "cap_reached",
+  "checked_at": "2026-12-31T17:17:09Z",
+  "pulls_in_last_24h": 3,
   "cap": 3,
-  "last_pull_at": "2026-12-30T23:41:21Z",
-  "changed_repos": [
-    "github/gitignore"
-  ],
-  "unknown_repos": [],
-  "reason_detail": "only 6.9h since the last pull (< 23h, the 24h baseline less 1h grace for late ticks), but a change was detected on 1 tracked repo(s) (github/gitignore) and the cap allows one more pull.",
+  "reason_detail": "3 pulls already in the trailing 24h window, at the cap of 3. This wins over baseline and priority both.",
   "trigger": "schedule"
 }

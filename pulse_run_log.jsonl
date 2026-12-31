@@ -410,3 +410,4 @@
 {"ts": "2026-12-31T06:36:15Z", "run_id": "25e2cf528358", "event": "repo_pull_succeeded", "repo": "github/gitignore", "stale": false, "ci_status": "success", "ci_source": "graphql_rollup", "days_since_commit": 0, "open_issues": 0}
 {"ts": "2026-12-31T06:36:19Z", "run_id": "25e2cf528358", "event": "repo_pull_succeeded", "repo": "octocat/Hello-World", "stale": true, "ci_status": "no_ci_configured", "ci_source": "graphql_rollup", "days_since_commit": 5412, "open_issues": 84}
 {"ts": "2026-12-31T06:36:19Z", "run_id": "25e2cf528358", "event": "run_finished", "repo": null, "succeeded": 5, "attempted": 5}
+{"ts": "2026-12-31T17:17:09Z", "run_id": "161cbcd17b40", "event": "scheduler_decision", "repo": null, "should_pull": false, "reason": "cap_reached", "checked_at": "2026-12-31T17:17:09Z", "pulls_in_last_24h": 3, "cap": 3, "reason_detail": "3 pulls already in the trailing 24h window, at the cap of 3. This wins over baseline and priority both.", "trigger": "schedule"}
