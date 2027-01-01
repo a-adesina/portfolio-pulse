@@ -146,6 +146,18 @@ repeat.
   - **Not established:** why GitHub delivers fewer ticks than the cron asks for,
     or whether the delivery is regular enough for a pattern to be built on.
     Nothing was built in response.
+- **Update to 31 Dec 2026 (read on 1 Jan 2027):** the tick rate changed, cause not
+  established. From the 18 Dec build (18 Dec 17:44Z) to 31 Dec 23:40Z the public
+  repository recorded 43 scheduled ticks, 3.2 a day, median gap 7.4h, longest
+  13.9h, against about 1.9 a day before. The private trial repository, on the
+  same cron and code, recorded 42 scheduled ticks from 18 Dec 19:50Z to 31 Dec
+  23:42Z, 3.1 a day, median gap 7.7h, longest 13.8h. Of the public repository's
+  decisions, 19 were priority-change pulls, 3 baseline pulls, 19 not due and 2 were
+  blocked by the cap of 3 in 24h. 22 pulls since the build (110 repo pulls), all
+  succeeded; the log holds no failure event. Of the 22 gaps between the 23 pulls
+  from 18 Dec 00:42Z, 3 were over 24h, the longest 28.7h. The trial repository pulled 13 times in 13 days, about once a day, as
+  the baseline rule asks. Nothing in this build targeted the tick rate, so the
+  improvement is not credited to any change; it may not last.
 - **Alert or monitoring change:** none yet. An external check that expects a
   ping every tick is the gap this exposed; it has not been built. The dashboard
   now shows scheduled ticks recorded against ticks asked for, read at the

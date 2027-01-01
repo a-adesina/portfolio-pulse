@@ -179,15 +179,16 @@ uses these figures:
 | By running something, on a real scheduled tick (2 Dec 2026) | M | 1 |
 | By running something, building the verifier's CI and count checks (8 Dec 2026) | N | 1 |
 | By running something, on the first live report of those checks (18 Dec 2026) | R, S | 2 |
-| **Total found by running** | | **15** |
+| By running the suite in a clone of the hosted repository, verifying the 18 Dec build (18 Dec 2026) | T | 1 |
+| **Total found by running** | | **16** |
 | Observed on that same live report, cause not yet confirmed (kept apart, not counted above, and counted once its cause is shown) | Q | not counted |
-| By reading or reasoning, not by the failure occurring (kept apart, not counted above) | C, E, G, H, I, K, L, O, P here; the install-step and state-persistence gaps in `SOW.md` criteria 9 and 10 | 11 |
+| By reading or reasoning, not by the failure occurring (kept apart, not counted above) | C, E, G, H, I, K, L, O, P, U here; the install-step and state-persistence gaps in `SOW.md` criteria 9 and 10 | 12 |
 
 Part A is a test-suite defect. Parts B and D are defects in
 `pulse_scheduler.py` that a hosted run exposed. Part C is a design flaw
 found by reasoning. Part E is a workflow defect found by reading and
 reproduced locally. Part G is a test-diagnostic defect found by reading
-the helper after a report misstated its own cause. Part H is a data-presentation defect found by reading the first CI-built dashboard against the code and the stored pull record, and found incomplete after the first fix when the second CI-built dashboard was read. Part I is a test-runner defect found by comparing what the runner loaded with the test files on disk. Parts A and F are test-suite defects. Part K is a scheduler design flaw found by reading the run log, and part L a wording defect found by reading the page and the scheduler's messages against the rule. Part M is a scheduler defect found on a real tick: a commit that a baseline pull had already read was flagged again. Part N is a test-isolation defect in the verifier's new tests, found the first time they ran. Part O is a headline wording defect found by reading the 8 Dec page, and part P a singular-versus-plural defect in its opening sentence, found by reading a one-repository page on 9 Dec. Parts R and S are two defects in how the pull read CI status, found by the verifier's first live report on 18 Dec and then explained from the raw responses; part Q is a third divergence on that report whose likely cause is a renamed repository and whose cause is not yet confirmed. Each of A, B, D, F, M, N, R and S has a permanent regression test (for A, a corrected test); Q has tests for its handling, but they cannot show that the rename was the cause.
+the helper after a report misstated its own cause. Part H is a data-presentation defect found by reading the first CI-built dashboard against the code and the stored pull record, and found incomplete after the first fix when the second CI-built dashboard was read. Part I is a test-runner defect found by comparing what the runner loaded with the test files on disk. Parts A and F are test-suite defects. Part K is a scheduler design flaw found by reading the run log, and part L a wording defect found by reading the page and the scheduler's messages against the rule. Part M is a scheduler defect found on a real tick: a commit that a baseline pull had already read was flagged again. Part N is a test-isolation defect in the verifier's new tests, found the first time they ran. Part O is a headline wording defect found by reading the 8 Dec page, and part P a singular-versus-plural defect in its opening sentence, found by reading a one-repository page on 9 Dec. Part U is a report that named projects nobody tracks, found by reading a second deployment's status report on 1 Jan 2027, the same kind of find as P. Part T is a defect in two of the new tests from the 18 Dec build, found by running the suite on a fresh copy of the hosted repository and comparing its state files afterwards. Parts R and S are two defects in how the pull read CI status, found by the verifier's first live report on 18 Dec and then explained from the raw responses; part Q is a third divergence on that report whose likely cause is a renamed repository and whose cause is not yet confirmed. Each of A, B, D, F, M, N, R, S, T and U has a permanent regression test (for A, a corrected test); Q has tests for its handling, but they cannot show that the rename was the cause.
 
 ### A. The live CI test (test-suite defect)
 
@@ -662,7 +663,12 @@ the helper after a report misstated its own cause. Part H is a data-presentation
   commits on `main`'s own line in the 14-day window, which is consistent
   with that. It is a plausibility check, not a count of PRs, so it shows the
   verifier's 0 is the doubtful side without proving the pull's figure.
-- **Fix (built 18 Dec, not yet deployed):** the query now asks for the
+- **Status on 1 Jan 2027: still open.** The fix below was deployed on 18 Dec
+  (commit `72035de`), but no verification report from a hosted pull since then
+  has been read, and the counts the verifier compares against appear only in
+  that report, not in the committed record. Q stays out of the count until one is
+  read.
+- **Fix (built and deployed 18 Dec):** the query now asks for the
   repository's current name. If it differs from the configured one, the
   searches are run again under the current name, and the report adds a line
   saying so. If the zeros persist under the current name, the divergence still
@@ -703,7 +709,15 @@ the helper after a report misstated its own cause. Part H is a data-presentation
   responses for the two commits (check runs and statuses for each) and a
   100-per-page listing of the `psf/requests` check runs, downloaded by the
   owner and read on 18 Dec.
-- **Fix (built 18 Dec, not yet deployed or seen on a hosted run):** the pull now
+- **Hosted evidence (read on 1 Jan 2027, from the committed run log):** every
+  one of the 110 repo pulls from 18 Dec 15:00Z to 31 Dec 23:41Z used the rollup
+  (`graphql_rollup`); none fell back. `psf/requests` is recorded `failure` from
+  the 19 Dec 05:22Z pull to the 26 Dec 01:15Z pull (the old reading had said
+  `success`) and `success` from the 26 Dec 21:57Z pull, whose newest commit is
+  from 26 Dec 21:35Z. The recorded `failure` is GitHub's own rollup and agrees
+  with the 18 Dec raw responses; the change back to `success` was not checked
+  independently.
+- **Fix (built and deployed 18 Dec, commit `72035de`):** the pull now
   asks GitHub for the combined state of the exact commit it just read
   (`statusCheckRollup`, through GraphQL), which covers every check run and
   status on it. Each record carries `ci_source` (`graphql_rollup` or
@@ -737,6 +751,8 @@ the helper after a report misstated its own cause. Part H is a data-presentation
   known, and that every non-CI run is left out of the rollup is not shown: only
   this case was seen.
 - **Why it matters:** a position line on the page rested on an AI review bot.
+- **Hosted evidence (read on 1 Jan 2027):** `octocat/Hello-World` is recorded
+  `no_ci_configured` on all 22 pulls since the build.
 - **Fix:** the same as R; the rollup is the primary reading. Test:
   `test_hello_world_review_bot_runs_are_not_ci`, which also pins the old wrong
   answer so the difference is on record.
@@ -744,16 +760,76 @@ the helper after a report misstated its own cause. Part H is a data-presentation
 
 ---
 
+### T. Two new tests wrote fake events to the real run log (test defect, found by running)
+
+- **What was seen (18 Dec 2026):** while verifying the update before delivery, the
+  full suite was run on a fresh copy of the demo repository and its four state
+  files were compared with the originals. `pulse_run_log.jsonl` had gained two
+  lines: `repo_pull_succeeded` events for a repository called `a/b`, one with
+  `ci_source` `graphql_rollup` and one with `rest_check_runs`.
+- **Cause:** `RecordTests` in `tests/test_ci_rollup.py`, written in that build,
+  calls `pull_repo_status`, which logs an event per repository. Unlike
+  `tests/test_github_pull.py`, it did not point `pulse_log.LOG_PATH` at a
+  throwaway file. The same class of defect as F (a test touching real state).
+- **Reach:** none outside the sandbox. It was found before the update was
+  delivered, so it never ran in the demo repository.
+- **Fix and test:** `RecordTests` now redirects the log in `setUp`, and `tearDown`
+  fails the test if the real log's bytes changed. A rerun of the whole suite on
+  a fresh copy left the four state files byte-identical to the originals. The
+  guard covers `RecordTests` only: a new test elsewhere that pulls needs its
+  own redirect.
+- **A slip in the delivery, recorded:** the 18 Dec update was built before this
+  entry and the reconciled counts (16) were written, so the repository's
+  documents said fifteen and had no entry T until the 1 Jan 2027 update.
+- **Counted by the same rule as F and N:** found by running.
+
+---
+
+### U. The status report named projects nobody tracks, with invented spend (report defect, found by reading)
+
+- **What was seen (31 Dec 2026, read on 1 Jan 2027):** the private single-repository
+  trial deployment, tracking one repository. Its `status_report.md` (the 31 Dec
+  23:43Z pull) said "Of 6 tracked projects", "Aggregate spend is under plan by
+  $29,800", and listed five repositories the trial does not track with code health
+  `NO DATA` and budget flags, two of them `OVER` ("needs immediate attention,
+  spend over plan"). The same run's `dashboard.html` correctly showed one
+  tracked project.
+- **Cause:** `pulse_core.build_rows` takes the union of the pulled repositories and
+  the repositories in the budget file. `generate_report.py` always joined
+  `budget_data.csv`; the trial's starter carried over the demo's copy, naming
+  five demo repositories. The starter assembly was my error. The dashboard loads
+  delivery data only, so it was unaffected. In the demo repository every budget
+  row matches a pulled repository, which is why this never showed there.
+- **Duration, not established:** only the 31 Dec report was read. The starter
+  carried the file from the start, so earlier reports of the trial (from its
+  first run on 18 Dec 14:46Z) probably had the same fault.
+- **Not fixed here:** `mcp_server.py` still joins `budget_data.csv`, the same
+  class of defect. It feeds neither the scheduled job nor any published output,
+  and `README.md` states it. It is the open item that remains. Deleting the
+  demo's `budget_data.csv` from a deployment is not a remedy: three tests in
+  `tests/test_agent_eval.py` run the MCP server against it and fail without
+  it (checked on 1 Jan 2027), so the file stays and the report no longer reads it.
+- **Fix (1 Jan 2027):** `generate_report.py` now loads delivery data only, as the
+  dashboard does, and leaves out the Budget column and the "representative" note
+  unless the rows it is given really track budget (`build_report(base)` is the
+  new entry point). Five tests (`NoPhantomBudgetTests`). Checked against the
+  old code: one tracked repository plus a three-repository budget file gave "Of 4
+  tracked", the three phantom names, "Aggregate spend" and a Budget column.
+- **Counted by the same rule as P:** found by reading an output, so counted among
+  those found by reading, not among those found by running.
+
+---
+
 ## What this log is, and isn't
 
-Fifteen real defects across this build, its first hosted days, the
+Sixteen real defects across this build, its first hosted days, the
 private-deployment preparation, the first scheduled ticks after it and the
 verifier's CI and count checks (six before hosting, four in the first
-hosted days, one on 30 Nov, one on 2 Dec, one on 8 Dec, two on 18 Dec), zero
+hosted days, one on 30 Nov, one on 2 Dec, one on 8 Dec, three on 18 Dec), zero
 of them hypothetical, each closed with a fix and a permanent regression
-test (the two from 18 Dec are fixed in the build, not yet seen on a hosted
-run). One further divergence, Q, is recorded and not counted until its
-cause is shown. Eleven further gaps found by reading or reasoning are
+test (R and S are confirmed on hosted runs; T was fixed before delivery). One
+further divergence, Q, is recorded and not counted until its cause is shown.
+Twelve further gaps found by reading or reasoning are
 recorded separately and not counted. This is not evidence
 that the system is now defect-free — `GAP_ANALYSIS.md` names a long list
 of things that have never been exercised at all (concurrency, real

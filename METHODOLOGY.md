@@ -224,6 +224,13 @@ needs spend-per-unit-time against elapsed project duration, not a static
 snapshot. Noted here rather than fixed, because the honest position is
 that this demo tests the join mechanism, not a finished budget model.
 
+**Budget in the outputs (from 1 Jan 2027):** the dashboard and `status_report.md`
+load delivery data only and show no spend. `status_report.md` used to join
+`budget_data.csv`, which made a deployment that tracks other repositories list
+the file's repositories as projects with invented spend (`INCIDENT_LOG.md` U);
+it now shows a Budget column only when the rows it is given really track
+budget. `mcp_server.py` still joins the file.
+
 **What "budget" actually is in this demo:** representative figures in
 `budget_data.csv`, because public repos have no real internal budget to
 pull from. In a live deployment this column pulls from wherever spend

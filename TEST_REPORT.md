@@ -1,6 +1,6 @@
 # Test Report
 
-Generated 2026-12-18 14:04 UTC. 352 tests run: 350 passed, 2 skipped, 0 failed, 0 errored.
+Generated 2027-01-01 00:16 UTC. 357 tests run: 355 passed, 2 skipped, 0 failed, 0 errored.
 
 All executed tests passed. Skipped tests (if any) are listed below with their specific reason, they are not counted as passing and should not be read as such.
 
@@ -320,6 +320,11 @@ test_defaults_to_local_outside_actions (tests.test_pulse_scheduler.TriggerTests.
 test_main_writes_the_trigger_into_the_decision (tests.test_pulse_scheduler.TriggerTests.test_main_writes_the_trigger_into_the_decision) ... ok
 test_manual_dispatch_is_distinguishable_from_schedule (tests.test_pulse_scheduler.TriggerTests.test_manual_dispatch_is_distinguishable_from_schedule) ... ok
 test_reads_the_github_event_name (tests.test_pulse_scheduler.TriggerTests.test_reads_the_github_event_name) ... ok
+test_budget_file_naming_other_repos_adds_no_projects (tests.test_report_render.NoPhantomBudgetTests.test_budget_file_naming_other_repos_adds_no_projects) ... ok
+test_even_a_budget_file_naming_the_tracked_repo_is_not_joined (tests.test_report_render.NoPhantomBudgetTests.test_even_a_budget_file_naming_the_tracked_repo_is_not_joined) ... ok
+test_missing_pull_results_returns_none (tests.test_report_render.NoPhantomBudgetTests.test_missing_pull_results_returns_none) ... ok
+test_no_spend_or_budget_figures_without_a_budget_feed (tests.test_report_render.NoPhantomBudgetTests.test_no_spend_or_budget_figures_without_a_budget_feed) ... ok
+test_rows_that_do_track_budget_keep_the_column_and_the_note (tests.test_report_render.NoPhantomBudgetTests.test_rows_that_do_track_budget_keep_the_column_and_the_note) ... ok
 test_capped_position_and_headline_draw_no_growth_claim (tests.test_report_render.ReportMarkingTests.test_capped_position_and_headline_draw_no_growth_claim) ... ok
 test_capped_ticket_counts_are_marked_in_the_table (tests.test_report_render.ReportMarkingTests.test_capped_ticket_counts_are_marked_in_the_table) ... ok
 test_exact_ticket_counts_are_not_marked (tests.test_report_render.ReportMarkingTests.test_exact_ticket_counts_are_not_marked) ... ok
@@ -371,7 +376,7 @@ test_the_same_name_in_another_case_is_not_a_rename (tests.test_verify_figures.Re
 test_the_token_is_only_ever_in_the_header_on_both_calls (tests.test_verify_figures.RenamedRepositoryTests.test_the_token_is_only_ever_in_the_header_on_both_calls) ... ok
 
 ----------------------------------------------------------------------
-Ran 352 tests in 4.447s
+Ran 357 tests in 5.532s
 
 OK (skipped=2)
 ```
