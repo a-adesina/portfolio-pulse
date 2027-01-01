@@ -1,0 +1,80 @@
+name: Live agent eval
+
+# Runs the agent against a LIVE model and checks its answers against the tool
+# output (grounding_eval.py). This is the one step MATURITY_ASSESSMENT.md names
+# as closing Tier 4's agent half and Tier 5's evals: until this has run, no
+# agent has ever acted in this system.
+#
+# Manual only, on purpose. It is not triggered by pushes, pull requests or a
+# schedule, so it never spends model calls unasked and the API key is never
+# exposed to code from a pull request. To run it: Actions tab, "Live agent
+# eval", "Run workflow".
+#
+# Needs one repository secret, ANTHROPIC_API_KEY (Settings, Secrets and
+# variables, Actions). Optionally a repository variable PULSE_MODEL to choose
+# the model; blank means the default in agent_client.py.
+#
+# It reads the pull_results.json committed to the repository, so the agent is
+# asked about the latest pull the scheduler has saved. The report is uploaded
+# whether the run passes or fails, because a failing run is the useful one.
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "Model to run (blank: the PULSE_MODEL repository variable, else the code's default)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pulse-live-agent-eval
+  cancel-in-progress: false
+
+jobs:
+  live-agent-eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Stop early if the API key is not set
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::error::The repository secret ANTHROPIC_API_KEY is not set. Add it under Settings, Secrets and variables, Actions, then run this workflow again."
+            exit 1
+          fi
+
+      - name: Run the agent on the eval questions and check its answers
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          PULSE_MODEL: ${{ inputs.model || vars.PULSE_MODEL }}
+        run: python3 grounding_eval.py
+
+      - name: Show the report in the run summary
+        if: always()
+        run: |
+          if [ -f GROUNDING_EVAL_REPORT.md ]; then
+            cat GROUNDING_EVAL_REPORT.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload the report and the raw results
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: live-agent-eval-${{ github.run_id }}
+          path: |
+            GROUNDING_EVAL_REPORT.md
+            grounding_eval_raw.json
+          if-no-files-found: warn

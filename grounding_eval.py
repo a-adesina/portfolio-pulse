@@ -60,6 +60,7 @@ import json
 import os
 import re
 import sys
+from datetime import datetime, timezone
 
 from anthropic import Anthropic
 from mcp.client.stdio import StdioServerParameters
@@ -201,10 +202,20 @@ async def run_all_evals(client, server_params) -> list[dict]:
     return results
 
 
-def render_summary(results: list[dict]) -> str:
+def render_summary(results: list[dict], model: str | None = None,
+                   generated_at: str | None = None) -> str:
     lines = ["# Grounding Eval Results", ""]
+    if model or generated_at:
+        lines.append(f"Model: {model or 'not recorded'}. Run: {generated_at or 'not recorded'}.")
+        lines.append("")
     passed = sum(1 for r in results if r["grounded"])
     lines.append(f"{passed}/{len(results)} questions passed grounding.")
+    lines.append("")
+    lines.append("How to read a FAIL: the check is mechanical. It fails an answer when a number or a "
+                 "status word in it is absent from that run's tool output. That catches invented "
+                 "figures, but it can also fail a true answer that restates a figure in other words "
+                 "(for example \"30 days\" when the tool output says \"30d\"). Read each failed "
+                 "answer against its tool output before calling it a fabrication.")
     lines.append("")
     for r in results:
         status = "PASS" if r["grounded"] else "FAIL"
@@ -236,7 +247,8 @@ async def main_async():
     )
 
     results = await run_all_evals(client, server_params)
-    summary = render_summary(results)
+    summary = render_summary(results, model=agent_client.MODEL_NAME,
+                             generated_at=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"))
     print(summary)
 
     out_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "GROUNDING_EVAL_REPORT.md")

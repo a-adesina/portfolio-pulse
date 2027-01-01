@@ -9,9 +9,9 @@ returns exactly what's already there. No new computation happens in this
 file, and no LLM call happens in this file either.
 
 That boundary is the whole design decision, stated plainly:
-  - The FACTS (delivery status, code health, ticket counts, budget
-    position, the deterministic written position) are computed once, in
-    pulse_core.py, verified, and unchanged by anything downstream.
+  - The FACTS (delivery status, code health, ticket counts, the
+    deterministic written position) are computed once, in pulse_core.py,
+    verified, and unchanged by anything downstream.
   - What an agent adds on top, natural-language querying, comparison
     across projects, flexible synthesis, is a SEPARATE layer
     (agent_client.py) that calls these tools rather than generating facts
@@ -30,6 +30,13 @@ Usage (stdio, the standard local pattern for Claude Desktop / Claude Code):
 Requires a pull_results.json in this directory (real or fixture, same as
 every other renderer). Reads fresh on every call, never caches, so it
 can't silently serve stale data across a session.
+
+Budget: this server reads delivery data only, the same as the dashboard and
+the status report. It does NOT join budget_data.csv (INCIDENT_LOG.md U): that
+file is representative demo data, and joining it made an agent able to quote
+invented spend, and to list projects nobody tracks, as verified facts.
+budget_flag is therefore always "NOT TRACKED" until a real budget feed is
+connected, and an agent should say so rather than infer a budget.
 """
 
 import os
@@ -40,13 +47,13 @@ import pulse_core
 
 BASE_DIR = os.path.dirname(__file__)
 PULL_RESULTS_PATH = os.path.join(BASE_DIR, "pull_results.json")
-BUDGET_PATH = os.path.join(BASE_DIR, "budget_data.csv")
 
 server = MCPServer(
     name="portfolio-pulse",
     description=(
-        "Verified project delivery, code health, ticket, and budget data "
-        "pulled directly from source. Every fact returned by these tools "
+        "Verified project delivery, code health and ticket data pulled "
+        "directly from source. No budget or spend data is connected: "
+        "budget_flag is NOT TRACKED. Every fact returned by these tools "
         "traces back to a specific, named calculation in pulse_core.py, "
         "nothing here is generated or inferred by this server itself."
     ),
@@ -62,13 +69,14 @@ def _rows():
             f"No pull_results.json at {PULL_RESULTS_PATH}. "
             "Run github_status_pull.py first."
         )
-    return pulse_core.load_and_merge(PULL_RESULTS_PATH, BUDGET_PATH)
+    return pulse_core.load_and_merge(PULL_RESULTS_PATH)
 
 
 @server.tool()
 def list_projects() -> list[dict]:
     """List every tracked project with its risk tier and headline flags.
-    Use this first for a broad question ("what's the state of things")
+    budget_flag is NOT TRACKED: no budget feed is connected, so do not state
+    or infer any spend. Use this first for a broad question ("what's the state of things")
     before drilling into one project with get_project_status."""
     rows = _rows()
     return [
@@ -85,8 +93,8 @@ def list_projects() -> list[dict]:
 @server.tool()
 def get_project_status(repo: str) -> dict:
     """Full verified status for one project: delivery, code health,
-    ticket activity, budget position, and the deterministic written
-    position. `repo` must match an entry from list_projects (e.g.
+    ticket activity and the deterministic written position. Budget is not
+    tracked, so there is no spend figure to report. `repo` must match an entry from list_projects (e.g.
     'tiangolo/fastapi')."""
     rows = _rows()
     for r in rows:

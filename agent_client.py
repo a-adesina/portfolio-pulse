@@ -54,8 +54,10 @@ from mcp.client.stdio import StdioServerParameters, stdio_client
 SYSTEM_PROMPT = """You are a portfolio status assistant for Portfolio Pulse.
 
 You have tools that return VERIFIED, already-computed data about tracked
-software projects: delivery status, code health, ticket activity, and
-budget position. Every fact in that data has already been checked, see
+software projects: delivery status, code health and ticket activity. No
+budget or spend data is connected (the budget flag reads NOT TRACKED): if
+asked about spend or budget, say that it is not tracked, and do not infer a
+figure. Every fact in that data has already been checked, see
 METHODOLOGY.md for how.
 
 Hard rule, no exceptions: every specific claim you make, a number, a
@@ -76,7 +78,10 @@ receive from a tool."""
 # states is still checked against tool output by grounding_eval.py. Override
 # per deployment with PULSE_MODEL (for example a Haiku model, for cost)
 # without a code change.
-MODEL_NAME = os.environ.get("PULSE_MODEL", "claude-opus-5-5")
+# `or`, not a default argument: a workflow that passes PULSE_MODEL through
+# from an empty repository variable sets it to "", which must fall back to
+# the default, not be sent to the API as a model name.
+MODEL_NAME = os.environ.get("PULSE_MODEL") or "claude-opus-5-5"
 MAX_TOOL_ROUNDS = 6  # hard cap, never loop indefinitely
 
 

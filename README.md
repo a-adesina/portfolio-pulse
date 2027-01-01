@@ -32,6 +32,9 @@ github_status_pull.py  →  pulse_core.py              →  generate_report.py
                             source of truth)                (renders HTML)
                                                         →  verify_pull.py
                                                             (independent check)
+                                                        →  check_outputs.py
+                                                            (report and dashboard
+                                                             against the pull)
 ```
 
 `pulse_core.py` is the only place every signal gets joined, flagged, and
@@ -85,9 +88,9 @@ originally found. See `METHODOLOGY.md` for the full account.
   a real deployment, this column would pull from wherever spend actually
   lives, a finance system's API or a budget-tracking sheet's API, the same
   way delivery data pulls from GitHub, rather than being hand-maintained.
-  The delivery dashboard and, since 1 Jan 2027, `status_report.md` show no
-  spend at all (see below); only the MCP server still joins the representative
-  budget file.
+  The delivery dashboard and, since 1 Jan 2027, `status_report.md` and the MCP
+  server show no spend at all (see below); nothing published reads the
+  representative budget file, and the file can be deleted.
 - **Interpretations are deterministic, not a live AI call.** Every
   written position, per-project and portfolio-wide, is built from
   templated logic reading the same named, verified flags used everywhere
@@ -275,6 +278,20 @@ was checked against the real, installed SDK's actual type definitions
 rather than assumed, but its live behavior is untested. That's a real,
 stated limit, not a hedge.
 
+**Running it live (built 1 Jan 2027, not yet run):** the workflow
+`.github/workflows/live-agent-eval.yml` ("Live agent eval") runs the agent on
+six questions, three of them traps (an unknown repository, a real but untracked
+repository, an invitation to guess without calling a tool), and checks each
+answer against the tool output with `grounding_eval.py`. To run it: create an
+Anthropic API key, add it as the repository secret `ANTHROPIC_API_KEY`
+(Settings, Secrets and variables, Actions; never paste it into a chat or a
+file), optionally set the repository variable `PULSE_MODEL`, then Actions,
+"Live agent eval", "Run workflow". It cannot be started by a push, a pull
+request or a schedule. The report (`GROUNDING_EVAL_REPORT.md`) and the raw
+results are uploaded even when the run fails. The check is mechanical, so a
+FAIL needs reading against the tool output before it is called a fabrication.
+Until this has run, nothing here shows how a live model behaves.
+
 ## Testing, including edge and negative cases
 
 `run_tests.py` runs the full suite and writes a timestamped
@@ -313,7 +330,7 @@ which is also how a real, fourth-and-fifth finding turned up, a partial
 API failure could previously make a genuinely dead project silently
 report as active, and the live test suite itself had a quota-check race
 condition. Both fixed, both now regression-tested. That was 45 tests at
-the time. The suite is now 357: 355 pass and 2 live-network tests skip in
+the time. The suite is now 401: 399 pass and 2 live-network tests skip in
 the build sandbox, 0 fail (`TEST_REPORT.md`). The hosted runs before 28 Nov ran
 127 of them: the runner then loaded a fixed list of modules that left two
 out, so CI had not run the health and dashboard tests (`INCIDENT_LOG.md`
@@ -360,15 +377,15 @@ wrong:
   agent path, Tier 4 on the data path, not yet a clean Tier 4. Includes
   "Path to a clean Tier 4," "Path to Tier 5," and an explanation of why
   Tier 6 isn't reachable by a solo project at all.
-- **`INCIDENT_LOG.md`** is the defect history: sixteen real bugs caught by
+- **`INCIDENT_LOG.md`** is the defect history: seventeen real bugs caught by
   actually running something (six at build time, numbered #1 to #6,
   four in the first hosted days, lettered A, B, D and F, one on
   30 Nov, J, one on a real tick on 2 Dec, M, one building the
-  verifier's new checks on 8 Dec, N, and two found by its first live report
-  on 18 Dec, R and S, confirmed since on hosted runs, and one in the new
+  verifier's new checks on 8 Dec, N, and three found by its first live report
+  on 18 Dec, Q, R and S (R and S confirmed since on hosted runs, Q's cause
+  shown by before and after on the 19 Dec report), and one in the new
   tests of that build, T, fixed before delivery), each with a fix and a
-  permanent regression test. One more divergence from that report, Q, is
-  recorded and not counted until its cause is shown. Twelve further gaps found
+  permanent regression test. Twelve further gaps found
   by reading or reasoning (the latest, U, a status report listing projects nobody
   tracks) are recorded separately and not counted.
 - **`OPERATIONAL_INCIDENTS.md`** is kept separate from the build-time log:
@@ -404,7 +421,7 @@ what triggered the run (`schedule`, `workflow_dispatch`, `local`).
 | 5 of 5 tracked repos pulled live; state persisting between separate runs | A live model running `agent_client.py` |
 | Manual runs deciding `baseline_due` correctly (27 Nov 10:49Z at 27.4h, 30 Nov 21:52Z at 29.2h, 2 Dec 13:58Z at 40.1h) | Whether the 28 Nov counts hit the page limit (not recorded; recorded from 29 Nov) |
 | Seven quiet ticks under the SHA check, no false changes (26 Nov 18:04Z, 27 Nov 06:27Z and 17:48Z, 28 Nov 06:02Z, 29 Nov 05:19Z, 30 Nov 05:53Z, 1 Dec 07:02Z) | The GitHub App token path (needs a private deployment) |
-| Three scheduled ticks performing the baseline pull (28 Nov 16:35Z at 29.8h, 29 Nov 16:42Z at 24.1h, 3 Dec 19:34Z at 26.7h, `"trigger": "schedule"`, 5 of 5 repos each) | Weeks of unattended running on unchanged code (13 days since the 18 Dec build); whether fastapi's counts come back non-zero under its current name (Q) |
+| Three scheduled ticks performing the baseline pull (28 Nov 16:35Z at 29.8h, 29 Nov 16:42Z at 24.1h, 3 Dec 19:34Z at 26.7h, `"trigger": "schedule"`, 5 of 5 repos each) | Weeks of unattended running on unchanged code (13 days since the 18 Dec build) |
 | The first early pull on a real commit: 4 Dec 10:41Z, `psf/requests` (newest commit 3 Dec 22:56Z, recorded as 26 Oct before), 15.1h after the last pull, 5 of 5 repos pulled | Ticks arriving as often as the cron asks (about 1.9 a day to 18 Dec; since the 18 Dec build 43 ticks in 13 days, 3.2 a day, no cause established for the change; OP-3) |
 | The commit-only verifier on a hosted runner: the 2 Dec 13:58Z, 16:51Z and 8 Dec 04:27Z reports each matched all five last-commit dates | The cache refresh at baseline over more than two ticks (first seen 3 Dec 19:34Z and 4 Dec 10:41Z) |
 | The CI-built dashboard of the 28 Nov pull, matching a regeneration from the committed data except for the generation timestamps; the 29 Nov page showed the page-limit flags recorded live | |

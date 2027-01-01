@@ -199,6 +199,18 @@ jobs:
         env:
           PULSE_ALERT_WEBHOOK_URL: ${{ secrets.PULSE_ALERT_WEBHOOK_URL }}
 
+      - name: Check the published outputs against what was pulled
+        # A run can pull successfully and still publish a wrong report: a
+        # private deployment's report named five projects nobody tracks, with
+        # invented spend, and nothing alerted (INCIDENT_LOG.md U).
+        # check_outputs.py compares the report and the dashboard with
+        # pull_results.json. A failure turns the run red, which GitHub emails
+        # to the repository owner. The state and artifact steps below are
+        # `if: always()`, so the pull's state is still saved and the outputs
+        # are still uploaded for inspection.
+        if: steps.check.outputs.should_pull == 'true'
+        run: python3 check_outputs.py
+
       - name: Persist scheduler state for the next tick
         # See the job comment above — pulse_run_log.jsonl and
         # etag_cache.json MUST survive to the next scheduled checkout or

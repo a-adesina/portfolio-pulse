@@ -1,6 +1,6 @@
 # Test Report
 
-Generated 2027-01-01 00:16 UTC. 357 tests run: 355 passed, 2 skipped, 0 failed, 0 errored.
+Generated 2027-01-01 01:29 UTC. 401 tests run: 399 passed, 2 skipped, 0 failed, 0 errored.
 
 All executed tests passed. Skipped tests (if any) are listed below with their specific reason, they are not counted as passing and should not be read as such.
 
@@ -20,6 +20,28 @@ test_single_tool_call_then_final_answer (tests.test_agent_eval.AgentEvalTests.te
 Scripted model asks for list_projects, gets the REAL result ... ok
 test_unknown_repo_surfaces_structured_error_not_a_crash (tests.test_agent_eval.AgentEvalTests.test_unknown_repo_surfaces_structured_error_not_a_crash)
 Re-runs the exact scenario MCP_VERIFICATION_LOG.md's bug fix ... ok
+test_capped_counts_and_unknown_ci_still_pass (tests.test_check_outputs.HonestOutputsPassTests.test_capped_counts_and_unknown_ci_still_pass) ... ok
+test_main_returns_zero_and_says_ok (tests.test_check_outputs.HonestOutputsPassTests.test_main_returns_zero_and_says_ok) ... ok
+test_one_repo_passes (tests.test_check_outputs.HonestOutputsPassTests.test_one_repo_passes) ... ok
+test_several_repos_pass (tests.test_check_outputs.HonestOutputsPassTests.test_several_repos_pass) ... ok
+test_a_dollar_figure_alone_in_the_report_is_flagged (tests.test_check_outputs.OtherFailuresTests.test_a_dollar_figure_alone_in_the_report_is_flagged) ... ok
+test_a_dollar_figure_on_the_dashboard_is_flagged (tests.test_check_outputs.OtherFailuresTests.test_a_dollar_figure_on_the_dashboard_is_flagged) ... ok
+test_a_repo_left_out_of_the_dashboard_is_flagged (tests.test_check_outputs.OtherFailuresTests.test_a_repo_left_out_of_the_dashboard_is_flagged) ... ok
+test_a_repo_left_out_of_the_report_is_flagged (tests.test_check_outputs.OtherFailuresTests.test_a_repo_left_out_of_the_report_is_flagged) ... ok
+test_a_wrong_count_alone_is_flagged (tests.test_check_outputs.OtherFailuresTests.test_a_wrong_count_alone_is_flagged) ... ok
+test_an_extra_repo_on_the_dashboard_is_flagged (tests.test_check_outputs.OtherFailuresTests.test_an_extra_repo_on_the_dashboard_is_flagged) ... ok
+test_failure_is_written_to_the_github_step_summary (tests.test_check_outputs.OtherFailuresTests.test_failure_is_written_to_the_github_step_summary) ... ok
+test_missing_files_are_reported_not_crashed_on (tests.test_check_outputs.OtherFailuresTests.test_missing_files_are_reported_not_crashed_on) ... ok
+test_missing_pull_results_is_reported (tests.test_check_outputs.OtherFailuresTests.test_missing_pull_results_is_reported) ... ok
+test_main_returns_one_and_lists_the_problems (tests.test_check_outputs.ReplayOfIncidentUTests.test_main_returns_one_and_lists_the_problems) ... ok
+test_phantom_projects_are_named (tests.test_check_outputs.ReplayOfIncidentUTests.test_phantom_projects_are_named) ... ok
+test_the_honest_report_for_the_same_pull_passes (tests.test_check_outputs.ReplayOfIncidentUTests.test_the_honest_report_for_the_same_pull_passes) ... ok
+test_the_old_report_really_was_wrong (tests.test_check_outputs.ReplayOfIncidentUTests.test_the_old_report_really_was_wrong) ... ok
+test_the_project_count_is_flagged (tests.test_check_outputs.ReplayOfIncidentUTests.test_the_project_count_is_flagged) ... ok
+test_the_spend_is_flagged (tests.test_check_outputs.ReplayOfIncidentUTests.test_the_spend_is_flagged) ... ok
+test_the_check_is_gated_on_a_real_pull (tests.test_check_outputs.WorkflowWiringTests.test_the_check_is_gated_on_a_real_pull) ... ok
+test_the_check_runs_before_state_is_persisted (tests.test_check_outputs.WorkflowWiringTests.test_the_check_runs_before_state_is_persisted) ... ok
+test_the_unattended_job_runs_the_check (tests.test_check_outputs.WorkflowWiringTests.test_the_unattended_job_runs_the_check) ... ok
 test_a_fallback_reading_is_named_and_escaped (tests.test_ci_rollup.PageTests.test_a_fallback_reading_is_named_and_escaped) ... ok
 test_a_rollup_reading_gets_the_definition_and_no_fallback_warning (tests.test_ci_rollup.PageTests.test_a_rollup_reading_gets_the_definition_and_no_fallback_warning) ... ok
 test_an_older_record_without_the_field_makes_no_claim_either_way (tests.test_ci_rollup.PageTests.test_an_older_record_without_the_field_makes_no_claim_either_way) ... ok
@@ -142,6 +164,28 @@ test_fabricated_number_fails (tests.test_grounding_eval.GroundingCheckTests.test
 test_fabricated_status_word_fails (tests.test_grounding_eval.GroundingCheckTests.test_fabricated_status_word_fails) ... ok
 test_fully_grounded_answer_passes (tests.test_grounding_eval.GroundingCheckTests.test_fully_grounded_answer_passes) ... ok
 test_data_question_with_zero_tool_calls_fails_even_with_grounded_text (tests.test_grounding_eval.RunOneEvalGroundingLogicTests.test_data_question_with_zero_tool_calls_fails_even_with_grounded_text) ... ok
+test_a_value_overrides_the_default (tests.test_live_eval.ModelSettingTests.test_a_value_overrides_the_default) ... ok
+test_empty_uses_the_default_not_an_empty_model_name (tests.test_live_eval.ModelSettingTests.test_empty_uses_the_default_not_an_empty_model_name) ... ok
+test_unset_uses_the_default (tests.test_live_eval.ModelSettingTests.test_unset_uses_the_default) ... ok
+test_old_callers_still_work_without_a_model (tests.test_live_eval.ReportHeaderTests.test_old_callers_still_work_without_a_model) ... ok
+test_the_report_names_the_model_and_the_time (tests.test_live_eval.ReportHeaderTests.test_the_report_names_the_model_and_the_time) ... ok
+test_the_report_says_how_to_read_a_fail (tests.test_live_eval.ReportHeaderTests.test_the_report_says_how_to_read_a_fail) ... ok
+test_it_can_only_be_started_by_hand (tests.test_live_eval.WorkflowTests.test_it_can_only_be_started_by_hand) ... ok
+test_it_is_valid_yaml_with_one_job (tests.test_live_eval.WorkflowTests.test_it_is_valid_yaml_with_one_job) ... ok
+test_it_runs_the_grounding_eval (tests.test_live_eval.WorkflowTests.test_it_runs_the_grounding_eval) ... ok
+test_it_stops_early_when_the_secret_is_missing (tests.test_live_eval.WorkflowTests.test_it_stops_early_when_the_secret_is_missing) ... ok
+test_the_key_comes_only_from_a_repository_secret (tests.test_live_eval.WorkflowTests.test_the_key_comes_only_from_a_repository_secret) ... ok
+test_the_key_is_never_echoed (tests.test_live_eval.WorkflowTests.test_the_key_is_never_echoed) ... ok
+test_the_report_is_uploaded_even_when_the_run_fails (tests.test_live_eval.WorkflowTests.test_the_report_is_uploaded_even_when_the_run_fails) ... ok
+test_token_permissions_are_read_only (tests.test_live_eval.WorkflowTests.test_token_permissions_are_read_only) ... ok
+test_a_budget_only_repo_is_reported_as_not_tracked (tests.test_mcp_no_budget.McpServerIgnoresBudgetTests.test_a_budget_only_repo_is_reported_as_not_tracked) ... ok
+test_budget_flag_is_not_tracked_even_when_a_budget_file_names_the_repo (tests.test_mcp_no_budget.McpServerIgnoresBudgetTests.test_budget_flag_is_not_tracked_even_when_a_budget_file_names_the_repo) ... ok
+test_does_not_depend_on_a_budget_file_existing (tests.test_mcp_no_budget.McpServerIgnoresBudgetTests.test_does_not_depend_on_a_budget_file_existing) ... ok
+test_list_projects_has_only_the_tracked_repo (tests.test_mcp_no_budget.McpServerIgnoresBudgetTests.test_list_projects_has_only_the_tracked_repo) ... ok
+test_portfolio_summary_counts_one_project_and_names_no_spend (tests.test_mcp_no_budget.McpServerIgnoresBudgetTests.test_portfolio_summary_counts_one_project_and_names_no_spend) ... ok
+test_project_status_carries_no_spend_figure (tests.test_mcp_no_budget.McpServerIgnoresBudgetTests.test_project_status_carries_no_spend_figure) ... ok
+test_the_budget_loader_is_never_called (tests.test_mcp_no_budget.McpServerIgnoresBudgetTests.test_the_budget_loader_is_never_called) ... ok
+test_tool_descriptions_do_not_promise_budget_data (tests.test_mcp_no_budget.McpServerIgnoresBudgetTests.test_tool_descriptions_do_not_promise_budget_data) ... ok
 test_degraded_run_is_a_warning_not_critical (tests.test_pulse_alert.AlertConditionTests.test_degraded_run_is_a_warning_not_critical) ... ok
 test_healthy_run_above_threshold_is_not_degraded (tests.test_pulse_alert.AlertConditionTests.test_healthy_run_above_threshold_is_not_degraded) ... ok
 test_healthy_run_triggers_nothing (tests.test_pulse_alert.AlertConditionTests.test_healthy_run_triggers_nothing) ... ok
@@ -376,7 +420,7 @@ test_the_same_name_in_another_case_is_not_a_rename (tests.test_verify_figures.Re
 test_the_token_is_only_ever_in_the_header_on_both_calls (tests.test_verify_figures.RenamedRepositoryTests.test_the_token_is_only_ever_in_the_header_on_both_calls) ... ok
 
 ----------------------------------------------------------------------
-Ran 357 tests in 5.532s
+Ran 401 tests in 5.077s
 
 OK (skipped=2)
 ```

@@ -229,7 +229,10 @@ load delivery data only and show no spend. `status_report.md` used to join
 `budget_data.csv`, which made a deployment that tracks other repositories list
 the file's repositories as projects with invented spend (`INCIDENT_LOG.md` U);
 it now shows a Budget column only when the rows it is given really track
-budget. `mcp_server.py` still joins the file.
+budget. `mcp_server.py` made the same join and no longer does (1 Jan 2027): an
+agent reads delivery data only, and `budget_flag` is `NOT TRACKED`. Because a run
+can succeed and still publish a wrong report, `check_outputs.py` compares the
+published report and dashboard with `pull_results.json` on every pulling tick.
 
 **What "budget" actually is in this demo:** representative figures in
 `budget_data.csv`, because public repos have no real internal budget to
