@@ -123,11 +123,11 @@ class AgentEvalTests(unittest.TestCase):
         if os.path.exists(BACKUP_PATH):
             shutil.move(BACKUP_PATH, PULL_RESULTS_PATH)
 
-    def run_loop(self, question, script, max_rounds=6):
+    def run_loop(self, question, script, max_rounds=6, run_info=None):
         client = ScriptedClient(script)
         result = asyncio.run(
             agent_client.run_agent_loop(
-                question, client, _server_params(), max_rounds=max_rounds, verbose=False
+                question, client, _server_params(), max_rounds=max_rounds, verbose=False, run_info=run_info
             )
         )
         return result, client
@@ -228,6 +228,19 @@ class AgentEvalTests(unittest.TestCase):
 
         self.assertEqual(result, "Agent did not reach a final answer within the call budget.")
         self.assertEqual(len(client.calls), 3)  # stopped at the cap, not the script length
+
+    def test_the_loop_reports_why_it_ended(self):
+        # The returned text cannot show a cut-off answer; grounding_eval.py needs this.
+        from types import SimpleNamespace
+        for reason in ("end_turn", "max_tokens"):
+            info = {}
+            reply = SimpleNamespace(content=[SimpleNamespace(type="text", text="Partial")], stop_reason=reason)
+            self.run_loop("q", [reply], run_info=info)
+            self.assertEqual(info["stop_reason"], reason)
+        info = {}
+        self.run_loop("q", [model_response([tool_use_block("list_projects", {}, "c0")], "tool_use")],
+                      max_rounds=1, run_info=info)
+        self.assertEqual(info["stop_reason"], "max_rounds")
 
 
 if __name__ == "__main__":

@@ -1,10 +1,15 @@
+# Exact versions, so an unattended run cannot change because a new release came
+# out (INCIDENT_LOG.md #5 was such a change). mcp stays at 2.3.0 because 2.4.1
+# needs Python 3.11 and the test matrix includes 3.10. The packages these three
+# depend on are not pinned. To upgrade: change a version, run the tests, push.
+
 # Base pipeline (github_status_pull.py, pulse_core.py, generate_report.py,
 # generate_dashboard.py, verify_pull.py) needs only:
-requests
+requests==2.34.2
 
 # The MCP layer (mcp_server.py, agent_client.py) additionally needs:
-mcp>=2.0
-anthropic>=1.8
+mcp==2.3.0
+anthropic==2.25.0
 
 # Install with:
 #   pip install -r requirements.txt

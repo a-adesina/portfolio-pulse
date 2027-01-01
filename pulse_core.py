@@ -169,6 +169,8 @@ def build_rows(github_data, budget_data, include_budget=True):
             # None means the pull predates the check: unknown, not "no".
             row["tickets_capped"] = gh.get("tickets_capped")
             row["prs_merged_capped"] = gh.get("prs_merged_capped")
+            # None means the pull predates the field (every count from a list).
+            row["count_sources"] = gh.get("count_sources")
             if row["tickets_capped"] is True:
                 # Opened and closed are both lower bounds, so their
                 # difference could be any sign. No net, no growth claim.
@@ -182,6 +184,7 @@ def build_rows(github_data, budget_data, include_budget=True):
             row["ci_source"] = None
             row["tickets_opened"] = row["tickets_closed"] = row["ticket_net"] = None
             row["open_issues_capped"] = row["tickets_capped"] = row["prs_merged_capped"] = None
+            row["count_sources"] = None
             row["code_health"] = "NO DATA"
 
         planned, spent, variance, budget_flag = _budget_fields(bg)

@@ -188,8 +188,8 @@ def render_position(r):
 
 def render_cap_notes(rows):
     """List items for the limits panel about counts that are lower bounds.
-    The pull reads one page per list with no pagination, so a repository
-    with more than a page shows a floor, marked with a leading '≥'."""
+    When a page comes back full the pull takes GitHub's exact total instead.
+    Only if that could not be read does a floor show, marked with '≥'."""
     pulled = [r for r in rows if r["delivery_flag"] != "NO DATA (not pulled)"]
     marked = []
     for key, label in (("open_issues_capped", "open issues"),
@@ -200,8 +200,8 @@ def render_cap_notes(rows):
             marked.append(f"{label} for {', '.join(_e(n) for n in names)}")
     items = []
     if marked:
-        items.append("<li>Shown with ≥ this cycle because the page limit was reached, so the real figure is at "
-                     "least this: " + "; ".join(marked) + ".</li>")
+        items.append("<li>Shown with ≥ this cycle because the page limit was reached and GitHub's exact total was "
+                     "not available, so the real figure is at least this: " + "; ".join(marked) + ".</li>")
     if any(r["tickets_capped"] is None or r["prs_merged_capped"] is None for r in pulled):
         items.append("<li>Whether ticket activity and merged PRs reached the page limit was not recorded for this "
                      "pull, so those two columns are shown unmarked and could be understated on a busy repository.</li>")
@@ -382,7 +382,7 @@ def render_dashboard(rows, portfolio_position, decisions, health, generated_at, 
     <div class="section-label" style="margin-top:28px">What this page is built on, and what it leaves out</div>
     <div class="limits">
       <ul>
-        <li>Every figure comes from GitHub's API or from the scheduler's own run log. Nothing is estimated. Counts are read from one page of results (up to {github_status_pull.LIST_PAGE_SIZE} open items, {github_status_pull.LIST_PAGE_SIZE} ticket records, {github_status_pull.CLOSED_PR_PAGE_SIZE} recently closed PRs), so on a large repository they are lower bounds, marked ≥.</li>
+        <li>Every figure comes from GitHub's API or from the scheduler's own run log. Nothing is estimated. Counts are read from one page of results (up to {github_status_pull.LIST_PAGE_SIZE} open items, {github_status_pull.LIST_PAGE_SIZE} ticket records, {github_status_pull.CLOSED_PR_PAGE_SIZE} recently closed PRs). Where a page is full, GitHub's own exact total is used; if that cannot be read, the counts are lower bounds, marked ≥.</li>
         {cap_notes_html}
         <li>No spend or budget figures: there is no real budget feed behind this demonstration, so none are shown.</li>
         <li>Activity signals, not effort or quality. A quiet repository can be a finished one; a red build can be a flaky test.</li>

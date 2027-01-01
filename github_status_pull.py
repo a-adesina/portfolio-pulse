@@ -21,8 +21,9 @@ Usage:
 
 Auth:
     Unauthenticated calls are rate-limited to 60/hour by GitHub. This pull
-    now makes 4-6 calls per repo (repo info, default-branch commit, CI
-    check-runs, legacy status fallback, issue activity), so the
+    now makes 4-7 calls per repo (repo info, default-branch commit, CI
+    check-runs, legacy status fallback, issue activity, and exact totals
+    when a page is full and a token is set), so the
     unauthenticated ceiling covers roughly 10 repos per hour, not more.
     For real scale, 40-50 concurrent projects, set GITHUB_TOKEN to raise
     the limit to 5,000/hour:
@@ -51,9 +52,10 @@ import pulse_log
 STALENESS_THRESHOLD_DAYS = 21  # no commit on default branch past this = stale
 PR_VELOCITY_WINDOW_DAYS = 30   # window for counting merged PRs as recent delivery
 TICKET_ACTIVITY_WINDOW_DAYS = 30  # window for counting issues opened/closed
-# Page sizes the pull reads. None of these reads paginates, so a count is a
-# lower bound whenever the repository holds more than one page. The pull
-# records whether each page came back full; see the *_capped result fields.
+# Page sizes the pull reads. None of these reads paginates, so a count read
+# from a full page is a lower bound. When that happens the pull asks GitHub for
+# the exact total instead (get_exact_counts); only if that fails does the lower
+# bound stand, marked by the *_capped result fields.
 LIST_PAGE_SIZE = 100        # open issues+PRs read, and ticket-activity read
 CLOSED_PR_PAGE_SIZE = 30    # most recently updated closed PRs read
 
@@ -360,6 +362,81 @@ def get_ci_reading(owner_repo, sha):
     return get_ci_status(owner_repo, sha), CI_SOURCE_REST
 
 
+# Where a count came from, recorded per figure on every row.
+COUNT_SOURCE_LIST = "paged_list"
+COUNT_SOURCE_TOTAL = "graphql_total"
+
+# GitHub's own totals, for figures the paged lists could not count in full.
+# The same form of query verify_pull.py has run on hosted pulls since 18 Dec
+# 2026. That is also the cost: where a figure comes from here, the verifier's
+# check of it is no longer independent, and its report says so.
+EXACT_COUNTS_QUERY = """
+query($owner: String!, $name: String!, $merged: String!, $opened: String!, $closed: String!) {
+  repository(owner: $owner, name: $name) {
+    openIssues: issues(states: OPEN) { totalCount }
+  }
+  merged: search(query: $merged, type: ISSUE, first: 1) { issueCount }
+  opened: search(query: $opened, type: ISSUE, first: 1) { issueCount }
+  closed: search(query: $closed, type: ISSUE, first: 1) { issueCount }
+}
+"""
+
+
+def get_exact_counts(full_name, now=None):
+    """GitHub's exact totals for one repository, or None if any of them could
+    not be read. `full_name` must be the repository's CURRENT name: searches
+    under an old name return 0 after a rename (INCIDENT_LOG.md Q).
+
+    Windows match the paged reading: a merge counts while days_since() floors
+    to PR_VELOCITY_WINDOW_DAYS or less, so the cut is one day further back;
+    tickets use created/closed at or after now minus the window."""
+    from datetime import timedelta
+    if not isinstance(full_name, str) or full_name.count("/") != 1:
+        return None
+    now = now or datetime.now(timezone.utc)
+    fmt = "%Y-%m-%dT%H:%M:%SZ"
+    merged_cut = (now - timedelta(days=PR_VELOCITY_WINDOW_DAYS + 1)).strftime(fmt)
+    ticket_cut = (now - timedelta(days=TICKET_ACTIVITY_WINDOW_DAYS)).strftime(fmt)
+    owner, name = full_name.split("/")
+    data = _graphql(EXACT_COUNTS_QUERY, {
+        "owner": owner, "name": name,
+        "merged": f"repo:{full_name} is:pr is:merged merged:>={merged_cut}",
+        "opened": f"repo:{full_name} is:issue created:>={ticket_cut}",
+        "closed": f"repo:{full_name} is:issue closed:>={ticket_cut}",
+    })
+    try:
+        counts = {
+            "open_issues": data["repository"]["openIssues"]["totalCount"],
+            "prs_merged": data["merged"]["issueCount"],
+            "tickets_opened": data["opened"]["issueCount"],
+            "tickets_closed": data["closed"]["issueCount"],
+        }
+    except (KeyError, TypeError):
+        return None
+    if any(isinstance(v, bool) or not isinstance(v, int) or v < 0 for v in counts.values()):
+        return None
+    return counts
+
+
+def resolve_count(listed, capped, totals):
+    """Decides what to record for one figure (or a pair read from one page).
+    `listed` and `totals` are tuples of equal length; `totals` is None when
+    GitHub's totals could not be read. Returns (values, capped, source, disagrees).
+
+    A page that was not full is already exact and is kept: it is a separate
+    way of counting, which is what lets the verifier check it independently.
+    A full page is a proven minimum, so a total BELOW it is wrong (a token
+    that cannot search the repository gets 0, not an error). Such a total is
+    not used; the labelled lower bound stands."""
+    if not capped:
+        return listed, False, COUNT_SOURCE_LIST, False
+    if totals is None:
+        return listed, True, COUNT_SOURCE_LIST, False
+    if any(t < n for t, n in zip(totals, listed)):
+        return listed, True, COUNT_SOURCE_LIST, True
+    return totals, False, COUNT_SOURCE_TOTAL, False
+
+
 def get_ticket_activity(owner_repo, window_days):
     """Issues opened and closed in the tracking window. Real, honest limits:
     - PRs are filtered out (GitHub's issues endpoint returns both).
@@ -464,11 +541,36 @@ def pull_repo_status(owner_repo):
 
     tickets_opened, tickets_closed, tickets_capped = get_ticket_activity(owner_repo, TICKET_ACTIVITY_WINDOW_DAYS)
 
+    # Any page that came back full gets GitHub's exact total instead. One
+    # extra request, made only when needed. `full_name` is the current name
+    # even when the configured one is old.
+    listed = {"open_issues": (len(open_issues),), "tickets": (tickets_opened, tickets_closed),
+              "prs_merged": (merged_recent,)}
+    capped = {"open_issues": open_issues_capped, "tickets": tickets_capped, "prs_merged": prs_merged_capped}
+    exact = get_exact_counts(repo.get("full_name") or owner_repo) if any(capped.values()) else None
+    totals = {
+        "open_issues": (exact["open_issues"],),
+        "tickets": (exact["tickets_opened"], exact["tickets_closed"]),
+        "prs_merged": (exact["prs_merged"],),
+    } if exact else {}
+    final, count_sources, count_floors = {}, {}, {}
+    for key, seen in listed.items():
+        final[key], still_capped, count_sources[key], disagrees = resolve_count(seen, capped[key], totals.get(key))
+        if count_sources[key] == COUNT_SOURCE_TOTAL:
+            count_floors[key] = list(seen)  # what the page proved; the verifier checks it
+        if disagrees:
+            print(f"  ! GitHub's {key} total for {owner_repo} is below what its own list shows; "
+                  f"keeping the lower bound.", file=sys.stderr)
+            pulse_log.log_event(_CURRENT_RUN_ID, "count_total_below_list", repo=owner_repo,
+                                figure=key, listed=list(seen), total=list(totals[key]))
+        capped[key] = still_capped
+
     pulse_log.log_event(
         _CURRENT_RUN_ID, "repo_pull_succeeded", repo=owner_repo,
         stale=is_stale, ci_status=ci_status, ci_source=ci_source,
         days_since_commit=staleness_days,
-        open_issues=len(open_issues),
+        open_issues=final["open_issues"][0],
+        count_sources=count_sources,
     )
 
     return {
@@ -479,13 +581,15 @@ def pull_repo_status(owner_repo):
         "stale": is_stale,
         "ci_status": ci_status,
         "ci_source": ci_source,
-        "open_issues": len(open_issues),
-        "tickets_opened_recent": tickets_opened,
-        "tickets_closed_recent": tickets_closed,
-        "prs_merged_last_30d": merged_recent,
-        "open_issues_capped": open_issues_capped,
-        "tickets_capped": tickets_capped,
-        "prs_merged_capped": prs_merged_capped,
+        "open_issues": final["open_issues"][0],
+        "tickets_opened_recent": final["tickets"][0],
+        "tickets_closed_recent": final["tickets"][1],
+        "prs_merged_last_30d": final["prs_merged"][0],
+        "open_issues_capped": capped["open_issues"],
+        "tickets_capped": capped["tickets"],
+        "prs_merged_capped": capped["prs_merged"],
+        "count_sources": count_sources,
+        "count_floors": count_floors,
         "open_issues_total_field_includes_prs": repo.get("open_issues_count"),
     }
 

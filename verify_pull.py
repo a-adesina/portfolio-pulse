@@ -47,6 +47,12 @@ pull's own mapping of check runs. It tests how the pull counts and maps
 GitHub's data. It does not test GitHub's data itself, since both paths read
 the same backend. Rules:
   - A recorded count that was NOT capped must equal the independent count.
+  - A recorded count the pull took from GitHub's own total (count_sources
+    says graphql_total; used since Jan 2027 where a page came back full) is
+    compared with a total from the same source. That checks the plumbing, not
+    the count, and is labelled "match (same source)". One independent
+    relation is left and is checked: the number of items the pull actually
+    saw on its page (count_floors) must not exceed the total.
   - A recorded count that WAS capped is a lower bound: it must not exceed
     the independent count. The report shows the independent total, so it
     also shows how much the page limit hid.
@@ -78,9 +84,11 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
-# Only the two window lengths are shared with the pull, so both ask the same
-# question over the same period. None of the pull's counting logic is reused.
-from github_status_pull import PR_VELOCITY_WINDOW_DAYS, TICKET_ACTIVITY_WINDOW_DAYS
+# Only the two window lengths (so both ask the same question over the same
+# period) and the name of a count source are shared with the pull. None of the
+# pull's counting logic is reused.
+from github_status_pull import (COUNT_SOURCE_TOTAL, PR_VELOCITY_WINDOW_DAYS,
+                                TICKET_ACTIVITY_WINDOW_DAYS)
 
 # Point this at any saved pull_results.json snapshot to verify it after
 # the fact, not just the most recent live pull.
@@ -296,6 +304,15 @@ def compare_count(recorded, capped, independent):
     return "match" if recorded == independent else "DIVERGES"
 
 
+def compare_total(recorded, floor, independent):
+    """A count the pull took from GitHub's own total. Equality only shows the
+    plumbing works, so it is labelled. `floor` is what the pull's page proved,
+    the one part read a different way."""
+    if recorded != independent or (floor is not None and floor > independent):
+        return "DIVERGES"
+    return "match (same source)"
+
+
 def figures_section(results, token, now=None, post=None):
     """Builds the report lines for the CI and count checks. Returns
     (lines, summary, counts) where counts is {"ok", "diverged", "not_checked"}."""
@@ -306,7 +323,10 @@ def figures_section(results, token, now=None, post=None):
         "Independent figures from one GraphQL query per repo (exact totals and "
         "search counts, not the paged lists the pull reads). Uncapped recorded "
         "counts must match exactly; capped ones are lower bounds and must not "
-        "exceed the independent total. The pull and this check run minutes "
+        "exceed the independent total. \"Same source\" marks a count the pull "
+        "itself took from GitHub's total because its page was full: that row "
+        "checks the plumbing, and that the items seen on the page do not exceed "
+        "the total, not the count independently. The pull and this check run minutes "
         "apart, so a repo that changed in between can differ slightly.",
         "",
         "| Repo | Figure | Recorded | Independent | Result |",
@@ -329,14 +349,20 @@ def figures_section(results, token, now=None, post=None):
 
         ci_ind, ci_res = compare_ci(r.get("ci_status"), ind["rollup"])
         rows = [("CI status", str(r.get("ci_status")), ci_ind, ci_res)]
-        for label, key, rec_key, cap_key in (
-            ("Open issues", "open_issues", "open_issues", "open_issues_capped"),
-            ("PRs merged, 30d", "prs_merged", "prs_merged_last_30d", "prs_merged_capped"),
-            ("Tickets opened, 30d", "tickets_opened", "tickets_opened_recent", "tickets_capped"),
-            ("Tickets closed, 30d", "tickets_closed", "tickets_closed_recent", "tickets_capped"),
+        sources, floors = r.get("count_sources") or {}, r.get("count_floors") or {}
+        for label, key, rec_key, cap_key, group, i in (
+            ("Open issues", "open_issues", "open_issues", "open_issues_capped", "open_issues", 0),
+            ("PRs merged, 30d", "prs_merged", "prs_merged_last_30d", "prs_merged_capped", "prs_merged", 0),
+            ("Tickets opened, 30d", "tickets_opened", "tickets_opened_recent", "tickets_capped", "tickets", 0),
+            ("Tickets closed, 30d", "tickets_closed", "tickets_closed_recent", "tickets_capped", "tickets", 1),
         ):
             rec, cap = r.get(rec_key), bool(r.get(cap_key))
-            rows.append((label, mark(rec, cap), str(ind[key]), compare_count(rec, cap, ind[key])))
+            if sources.get(group) == COUNT_SOURCE_TOTAL:
+                floor = floors[group][i] if group in floors else None
+                res = compare_total(rec, floor, ind[key])
+            else:
+                res = compare_count(rec, cap, ind[key])
+            rows.append((label, mark(rec, cap), str(ind[key]), res))
         for label, rec, indep, res in rows:
             lines.append(f"| {repo} | {label} | {rec} | {indep} | {res} |")
             if res == "DIVERGES":
@@ -363,6 +389,9 @@ def figures_section(results, token, now=None, post=None):
                    "See the rows marked not checked or not compared.")
     else:
         summary = "**All CI status and count checks match, or are consistent lower bounds.**"
+    same = sum(line.endswith("| match (same source) |") for line in lines)
+    if same:
+        summary += f" {same} of the counts come from the same GitHub total as the check, so they are not independently verified."
     return lines, summary, counts
 
 

@@ -140,8 +140,9 @@ python3 generate_report.py              # writes status_report.md
 python3 generate_dashboard.py           # writes dashboard.html
 ```
 
-Each repo now costs 4-6 API calls (repo info, default-branch commit, the CI
-reading, a legacy-status fallback, issue activity), not 3, where the CI
+Each repo now costs 4-7 API calls (repo info, default-branch commit, the CI
+reading, a legacy-status fallback, issue activity, and exact totals when a
+page is full), not 3, where the CI
 reading is one GraphQL request when a token is present and the REST
 check-runs page otherwise, so the
 unauthenticated ceiling covers roughly 10 repos per hour, not more. An
@@ -170,7 +171,9 @@ counting: exact totals instead of one capped page filtered client-side, and
 GitHub's own check-and-status rollup instead of the pull's mapping of check
 runs. A count that was not capped must match exactly; a capped one is a
 lower bound and must not exceed the independent total, which also shows how
-much the page limit hid. Pending CI on either side is not compared. If the
+much the page limit hid. Since 1 Jan 2027 the pull itself takes GitHub's total
+where its page was full; those rows are labelled "match (same source)" because
+the check is then not independent. Pending CI on either side is not compared. If the
 figures can't be fetched (no token, HTTP or GraphQL error), the report says
 "not checked" with the reason and never reports a match. GraphQL needs a
 token, so the workflow passes one in `PULSE_VERIFY_API_TOKEN` (the App token
@@ -288,7 +291,9 @@ Anthropic API key, add it as the repository secret `ANTHROPIC_API_KEY`
 file), optionally set the repository variable `PULSE_MODEL`, then Actions,
 "Live agent eval", "Run workflow". It cannot be started by a push, a pull
 request or a schedule. The report (`GROUNDING_EVAL_REPORT.md`) and the raw
-results are uploaded even when the run fails. The check is mechanical, so a
+results are uploaded even when the run fails. An
+answer that is empty or cut off is a FAIL, and an API error is recorded against
+its question instead of stopping the run. The check is mechanical, so a
 FAIL needs reading against the tool output before it is called a fabrication.
 Until this has run, nothing here shows how a live model behaves.
 
@@ -330,7 +335,7 @@ which is also how a real, fourth-and-fifth finding turned up, a partial
 API failure could previously make a genuinely dead project silently
 report as active, and the live test suite itself had a quota-check race
 condition. Both fixed, both now regression-tested. That was 45 tests at
-the time. The suite is now 401: 399 pass and 2 live-network tests skip in
+the time. The suite is now 424: 422 pass and 2 live-network tests skip in
 the build sandbox, 0 fail (`TEST_REPORT.md`). The hosted runs before 28 Nov ran
 127 of them: the runner then loaded a fixed list of modules that left two
 out, so CI had not run the health and dashboard tests (`INCIDENT_LOG.md`
@@ -385,9 +390,9 @@ wrong:
   on 18 Dec, Q, R and S (R and S confirmed since on hosted runs, Q's cause
   shown by before and after on the 19 Dec report), and one in the new
   tests of that build, T, fixed before delivery), each with a fix and a
-  permanent regression test. Twelve further gaps found
-  by reading or reasoning (the latest, U, a status report listing projects nobody
-  tracks) are recorded separately and not counted.
+  permanent regression test. Thirteen further gaps found
+  by reading or reasoning (the latest, V, a live eval that would have passed an
+  empty or cut-off answer, fixed before its first run) are recorded separately and not counted.
 - **`OPERATIONAL_INCIDENTS.md`** is kept separate from the build-time log:
   incidents that happen once this runs unattended. It has four entries (OP-1
   to OP-4), all found by reading the scheduler's decision log, not by an alert.
@@ -483,10 +488,10 @@ build.
 - Point `pulse_config.json` at real project repos (see "Deploying privately").
 - Swap the budget CSV for a real spend-tracking API call, same interface,
   no renderer cares where `pulse_core`'s dict comes from.
-- Counts read from one page of results (100 open items, 100 ticket
-  records, 30 recently closed PRs) are lower bounds on a large repository.
-  Two of the five demonstration repositories hit this limit, so their
-  open-issue counts are shown as **≥**. Pagination is not implemented; see
+- Counts come from one page of results (100 open items, 100 ticket records,
+  30 recently closed PRs). Since 1 Jan 2027, where a page is full the pull uses
+  GitHub's exact total instead; if that cannot be read, the count is a lower
+  bound, shown as **≥**. Built against fakes, not yet run on a hosted pull. See
   `METHODOLOGY.md` and `INCIDENT_LOG.md` addendum H. Conclusions are not drawn
   from a lower bound: no ticket net, no "no merges" call and no portfolio
   total from capped counts.

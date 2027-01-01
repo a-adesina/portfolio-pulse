@@ -96,7 +96,8 @@ class RunOneEvalGroundingLogicTests(unittest.IsolatedAsyncioTestCase):
 
         spec = {"id": "test_q", "question": "anything", "trap": None, "requires_tool_call": True}
 
-        async def fake_run_agent_loop(question, client, server_params, tool_log=None, verbose=True):
+        async def fake_run_agent_loop(question, client, server_params, tool_log=None, verbose=True, run_info=None):
+            run_info["stop_reason"] = "end_turn"
             # Simulates a model that answered without calling any tool,
             # even though the system prompt says to call one first —
             # exactly the "invited_to_guess" trap scenario.
@@ -107,6 +108,59 @@ class RunOneEvalGroundingLogicTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertFalse(result["grounded"])
         self.assertEqual(result["failure_reason"], "no_tool_called_for_a_data_question")
+
+
+class UnfinishedAnswerTests(unittest.IsolatedAsyncioTestCase):
+    """An answer that is empty, cut off or never produced contains no
+    unsupported number, so the word check alone passed it (INCIDENT_LOG.md V).
+    run_one_eval must call it a failure."""
+
+    SPEC = {"id": "q", "question": "anything", "trap": None, "requires_tool_call": True}
+
+    async def _run(self, answer="", stop_reason="end_turn", error=None):
+        import unittest.mock as mock
+
+        async def fake(question, client, server_params, tool_log=None, verbose=True, run_info=None):
+            tool_log.append(tool_entry('{"open_issues": 28}'))
+            if error:
+                raise error
+            run_info["stop_reason"] = stop_reason
+            return answer
+
+        with mock.patch("agent_client.run_agent_loop", fake):
+            return await ge.run_one_eval(None, None, self.SPEC)
+
+    async def test_a_finished_grounded_answer_passes(self):
+        self.assertTrue((await self._run("There are 28 open issues."))["grounded"])
+
+    async def test_an_empty_answer_fails(self):
+        r = await self._run("  ")
+        self.assertFalse(r["grounded"])
+        self.assertEqual(r["failure_reason"], "empty_answer")
+
+    async def test_a_cut_off_answer_fails_even_when_its_words_are_grounded(self):
+        r = await self._run("There are 28 open", stop_reason="max_tokens")
+        self.assertFalse(r["grounded"])
+        self.assertIn("max_tokens", r["failure_reason"])
+
+    async def test_running_out_of_rounds_fails(self):
+        r = await self._run("Agent did not reach a final answer within the call budget.", stop_reason="max_rounds")
+        self.assertFalse(r["grounded"])
+
+    async def test_an_error_is_this_questions_failure_not_a_crash(self):
+        r = await self._run(error=RuntimeError("credit balance too low"))
+        self.assertFalse(r["grounded"])
+        self.assertIn("credit balance too low", r["failure_reason"])
+
+    async def test_a_grouped_error_reports_the_error_inside_it(self):
+        class Group(Exception):
+            exceptions = (RuntimeError("invalid key"),)
+        r = await self._run(error=Group("unhandled errors in a TaskGroup"))
+        self.assertIn("invalid key", r["failure_reason"])
+
+    async def test_the_raw_result_keeps_the_tool_output_needed_to_judge_a_fail(self):
+        r = await self._run("There are 28 open issues.")
+        self.assertEqual(r["tool_log"][0]["result"], '{"open_issues": 28}')
 
 
 if __name__ == "__main__":

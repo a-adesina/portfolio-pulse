@@ -1,6 +1,6 @@
 # Test Report
 
-Generated 2027-01-01 01:29 UTC. 401 tests run: 399 passed, 2 skipped, 0 failed, 0 errored.
+Generated 2027-01-01 08:30 UTC. 424 tests run: 422 passed, 2 skipped, 0 failed, 0 errored.
 
 All executed tests passed. Skipped tests (if any) are listed below with their specific reason, they are not counted as passing and should not be read as such.
 
@@ -18,6 +18,7 @@ test_multi_round_tool_orchestration (tests.test_agent_eval.AgentEvalTests.test_m
 Scripted model calls list_projects, then drills into one ... ok
 test_single_tool_call_then_final_answer (tests.test_agent_eval.AgentEvalTests.test_single_tool_call_then_final_answer)
 Scripted model asks for list_projects, gets the REAL result ... ok
+test_the_loop_reports_why_it_ended (tests.test_agent_eval.AgentEvalTests.test_the_loop_reports_why_it_ended) ... ok
 test_unknown_repo_surfaces_structured_error_not_a_crash (tests.test_agent_eval.AgentEvalTests.test_unknown_repo_surfaces_structured_error_not_a_crash)
 Re-runs the exact scenario MCP_VERIFICATION_LOG.md's bug fix ... ok
 test_capped_counts_and_unknown_ci_still_pass (tests.test_check_outputs.HonestOutputsPassTests.test_capped_counts_and_unknown_ci_still_pass) ... ok
@@ -115,6 +116,21 @@ test_empty_log_still_renders_the_fact (tests.test_dashboard_render.TickRecordRen
 test_longest_gap_is_shown (tests.test_dashboard_render.TickRecordRenderTests.test_longest_gap_is_shown) ... ok
 test_manual_and_unlabelled_decisions_are_named_not_counted_as_scheduled (tests.test_dashboard_render.TickRecordRenderTests.test_manual_and_unlabelled_decisions_are_named_not_counted_as_scheduled) ... ok
 test_scheduled_ticks_are_shown_against_the_number_asked_for (tests.test_dashboard_render.TickRecordRenderTests.test_scheduled_ticks_are_shown_against_the_number_asked_for) ... ok
+test_an_exact_total_is_shown_without_a_floor_mark (tests.test_exact_counts.DownstreamTests.test_an_exact_total_is_shown_without_a_floor_mark) ... ok
+test_exact_tickets_have_a_net_again (tests.test_exact_counts.DownstreamTests.test_exact_tickets_have_a_net_again) ... ok
+test_bad_answers_are_none_never_zero (tests.test_exact_counts.ExactCountsTests.test_bad_answers_are_none_never_zero) ... ok
+test_windows_are_the_same_as_the_verifiers (tests.test_exact_counts.ExactCountsTests.test_windows_are_the_same_as_the_verifiers) ... ok
+test_every_requirement_is_an_exact_version (tests.test_exact_counts.PinnedVersionTests.test_every_requirement_is_an_exact_version) ... ok
+test_a_failed_total_leaves_the_labelled_lower_bound (tests.test_exact_counts.PullTests.test_a_failed_total_leaves_the_labelled_lower_bound) ... ok
+test_a_full_page_is_replaced_by_the_exact_total (tests.test_exact_counts.PullTests.test_a_full_page_is_replaced_by_the_exact_total) ... ok
+test_a_page_that_was_not_full_keeps_its_own_count (tests.test_exact_counts.PullTests.test_a_page_that_was_not_full_keeps_its_own_count) ... ok
+test_a_total_below_the_page_is_refused_and_logged (tests.test_exact_counts.PullTests.test_a_total_below_the_page_is_refused_and_logged) ... ok
+test_all_figures_are_replaced_when_all_pages_are_full (tests.test_exact_counts.PullTests.test_all_figures_are_replaced_when_all_pages_are_full) ... ok
+test_no_request_is_made_when_nothing_is_capped (tests.test_exact_counts.PullTests.test_no_request_is_made_when_nothing_is_capped) ... ok
+test_searches_use_the_current_name_after_a_rename (tests.test_exact_counts.PullTests.test_searches_use_the_current_name_after_a_rename) ... ok
+test_a_different_total_diverges (tests.test_exact_counts.VerifierTests.test_a_different_total_diverges) ... ok
+test_a_page_that_showed_more_than_the_total_diverges (tests.test_exact_counts.VerifierTests.test_a_page_that_showed_more_than_the_total_diverges) ... ok
+test_a_total_checked_against_a_total_is_labelled_not_independent (tests.test_exact_counts.VerifierTests.test_a_total_checked_against_a_total_is_labelled_not_independent) ... ok
 test_one_repo_raising_does_not_abort_the_batch (tests.test_github_pull.BatchResilienceTests.test_one_repo_raising_does_not_abort_the_batch) ... ok
 test_empty_string_returns_none (tests.test_github_pull.DaysSinceTests.test_empty_string_returns_none) ... ok
 test_malformed_timestamp_raises_rather_than_silently_wrong (tests.test_github_pull.DaysSinceTests.test_malformed_timestamp_raises_rather_than_silently_wrong) ... ok
@@ -164,6 +180,13 @@ test_fabricated_number_fails (tests.test_grounding_eval.GroundingCheckTests.test
 test_fabricated_status_word_fails (tests.test_grounding_eval.GroundingCheckTests.test_fabricated_status_word_fails) ... ok
 test_fully_grounded_answer_passes (tests.test_grounding_eval.GroundingCheckTests.test_fully_grounded_answer_passes) ... ok
 test_data_question_with_zero_tool_calls_fails_even_with_grounded_text (tests.test_grounding_eval.RunOneEvalGroundingLogicTests.test_data_question_with_zero_tool_calls_fails_even_with_grounded_text) ... ok
+test_a_cut_off_answer_fails_even_when_its_words_are_grounded (tests.test_grounding_eval.UnfinishedAnswerTests.test_a_cut_off_answer_fails_even_when_its_words_are_grounded) ... ok
+test_a_finished_grounded_answer_passes (tests.test_grounding_eval.UnfinishedAnswerTests.test_a_finished_grounded_answer_passes) ... ok
+test_a_grouped_error_reports_the_error_inside_it (tests.test_grounding_eval.UnfinishedAnswerTests.test_a_grouped_error_reports_the_error_inside_it) ... ok
+test_an_empty_answer_fails (tests.test_grounding_eval.UnfinishedAnswerTests.test_an_empty_answer_fails) ... ok
+test_an_error_is_this_questions_failure_not_a_crash (tests.test_grounding_eval.UnfinishedAnswerTests.test_an_error_is_this_questions_failure_not_a_crash) ... ok
+test_running_out_of_rounds_fails (tests.test_grounding_eval.UnfinishedAnswerTests.test_running_out_of_rounds_fails) ... ok
+test_the_raw_result_keeps_the_tool_output_needed_to_judge_a_fail (tests.test_grounding_eval.UnfinishedAnswerTests.test_the_raw_result_keeps_the_tool_output_needed_to_judge_a_fail) ... ok
 test_a_value_overrides_the_default (tests.test_live_eval.ModelSettingTests.test_a_value_overrides_the_default) ... ok
 test_empty_uses_the_default_not_an_empty_model_name (tests.test_live_eval.ModelSettingTests.test_empty_uses_the_default_not_an_empty_model_name) ... ok
 test_unset_uses_the_default (tests.test_live_eval.ModelSettingTests.test_unset_uses_the_default) ... ok
@@ -420,7 +443,7 @@ test_the_same_name_in_another_case_is_not_a_rename (tests.test_verify_figures.Re
 test_the_token_is_only_ever_in_the_header_on_both_calls (tests.test_verify_figures.RenamedRepositoryTests.test_the_token_is_only_ever_in_the_header_on_both_calls) ... ok
 
 ----------------------------------------------------------------------
-Ran 401 tests in 5.077s
+Ran 424 tests in 5.492s
 
 OK (skipped=2)
 ```

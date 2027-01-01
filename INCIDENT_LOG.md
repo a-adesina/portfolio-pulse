@@ -390,7 +390,8 @@ the helper after a report misstated its own cause. Part H is a data-presentation
   with a leading **≥** in the table and as "at least" in the written
   positions and decisions, and the limits panel states the page limit and,
   where the flags were not recorded, says so. Pagination was not added: the
-  count is marked as a floor, not fetched exactly.
+  count is marked as a floor, not fetched exactly. (Since 1 Jan 2027 the exact
+  total is fetched instead; see "Changes of 1 Jan 2027" below.)
 - **Regression tests:** `tests/test_github_pull.py` `PageLimitFlagTests`
   (a full page, a partial page, PRs filling the page, the closed-PR window
   rule), `tests/test_pulse_core.py` `PageLimitTests`, and
@@ -854,6 +855,38 @@ the helper after a report misstated its own cause. Part H is a data-presentation
   eleven (U was missing from the list); the status dashboard text said "Two of those
   eleven" after the count became twelve.
 
+### V. The live eval would have passed an answer that was empty or cut off (eval defect, found by reading, fixed before its first run)
+
+- **What was wrong:** `grounding_eval.py` fails an answer when a number or status
+  word in it is missing from the tool output. An empty answer, or one cut off part
+  way, contains nothing unsupported, so once a tool had been called it was marked
+  grounded. So was the loop's own "did not reach a final answer" message.
+- **Why it mattered now:** the agent allowed 1,024 output tokens per turn. Thinking
+  counts towards that limit and current Opus models always think, so a cut-off
+  answer was a real possibility on the first live run, and it would have counted
+  as a PASS in the one result that could support a tier claim.
+- **A second gap, same function:** one API error (a bad key, no credit) would have
+  stopped the whole eval before any report was written.
+- **How it was found:** by reading the code before giving the owner instructions to
+  run it, on 1 Jan 2027. No live run had happened, so no result was affected.
+- **Fix:** the loop reports why it ended; the eval fails an answer that is empty,
+  unfinished or out of rounds, and records an error as that question's failure and
+  carries on. The limit is 8,192 tokens. The raw results file now keeps each tool
+  output, which is needed to judge whether a FAIL is a fabrication.
+- **Regression tests:** `UnfinishedAnswerTests` and `test_the_loop_reports_why_it_ended`.
+- **Counted** among those found by reading.
+
+### Changes of 1 Jan 2027 that are not defects
+
+- **Exact counts (finishes the follow-up named in H).** Where a page comes back full,
+  the pull now takes GitHub's own total. A page that was not full keeps its own
+  count. A total below what the page showed is refused and logged, and the lower
+  bound stands. Built against fakes; not yet run on a hosted pull.
+- **Exact package versions.** `requirements.txt` now pins `requests`, `mcp` and
+  `anthropic`. `mcp` is 2.3.0, not the newest 2.4.1, because 2.4.1 cannot be
+  installed on Python 3.10, which the tests cover. With a version range, 3.10
+  would install an older `mcp` than 3.11 and 3.12 did.
+
 ---
 
 ## What this log is, and isn't
@@ -865,7 +898,7 @@ hosted days, one on 30 Nov, one on 2 Dec, one on 8 Dec, four on 18 Dec), zero
 of them hypothetical, each closed with a fix and a permanent regression
 test (R and S are confirmed on hosted runs; Q's cause was shown by before and
 after on the 19 Dec report; T was fixed before delivery).
-Twelve further gaps found by reading or reasoning are
+Thirteen further gaps found by reading or reasoning are
 recorded separately and not counted. This is not evidence
 that the system is now defect-free — `GAP_ANALYSIS.md` names a long list
 of things that have never been exercised at all (concurrency, real

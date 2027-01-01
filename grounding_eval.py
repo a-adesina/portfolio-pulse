@@ -171,10 +171,21 @@ def check_grounding(answer_text: str, tool_log: list) -> dict:
 
 
 async def run_one_eval(client, server_params, spec: dict) -> dict:
-    tool_log = []
-    answer = await agent_client.run_agent_loop(
-        spec["question"], client, server_params, tool_log=tool_log, verbose=False
-    )
+    tool_log, run_info = [], {}
+    error = None
+    try:
+        answer = await agent_client.run_agent_loop(
+            spec["question"], client, server_params, tool_log=tool_log, verbose=False,
+            run_info=run_info,
+        )
+    except Exception as e:
+        # One failed call (a bad key, no credit, a rate limit) is recorded as
+        # this question's failure, so the other answers are still reported.
+        # The MCP session wraps errors in an exception group. Checked by
+        # attribute because Python 3.10 has no built-in group type.
+        while getattr(e, "exceptions", None):
+            e = e.exceptions[0]
+        answer, error = "", f"{type(e).__name__}: {str(e)[:300]}"
     grounding = check_grounding(answer, tool_log)
 
     result = {
@@ -182,6 +193,8 @@ async def run_one_eval(client, server_params, spec: dict) -> dict:
         "question": spec["question"],
         "trap": spec["trap"],
         "answer": answer,
+        "stop_reason": run_info.get("stop_reason"),
+        "tool_log": tool_log,
         **grounding,
     }
 
@@ -191,6 +204,20 @@ async def run_one_eval(client, server_params, spec: dict) -> dict:
     if spec.get("requires_tool_call") and grounding["tool_calls_made"] == 0:
         result["grounded"] = False
         result["failure_reason"] = "no_tool_called_for_a_data_question"
+
+    # An answer that is missing or cut off makes no unsupported claim, so the
+    # word check alone would pass it. It is a failure, not a grounded answer.
+    if error:
+        result["grounded"] = False
+        result["failure_reason"] = f"run_error: {error}"
+    elif result.get("failure_reason"):
+        pass  # no tool was called: already the finding
+    elif run_info.get("stop_reason") not in ("end_turn", "stop_sequence"):
+        result["grounded"] = False
+        result["failure_reason"] = f"no_finished_answer (stop_reason: {run_info.get('stop_reason')})"
+    elif not answer.strip():
+        result["grounded"] = False
+        result["failure_reason"] = "empty_answer"
 
     return result
 

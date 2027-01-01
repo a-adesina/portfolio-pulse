@@ -83,11 +83,14 @@ receive from a tool."""
 # the default, not be sent to the API as a model name.
 MODEL_NAME = os.environ.get("PULSE_MODEL") or "claude-opus-5-5"
 MAX_TOOL_ROUNDS = 6  # hard cap, never loop indefinitely
+# A model's thinking counts towards this limit, and current Opus models always
+# think. The earlier 1024 could be used up before any answer was written.
+MAX_OUTPUT_TOKENS = 8192
 
 
 async def run_agent_loop(question: str, client, server_params, model: str = MODEL_NAME,
                           max_rounds: int = MAX_TOOL_ROUNDS, verbose: bool = True,
-                          tool_log: list | None = None):
+                          tool_log: list | None = None, run_info: dict | None = None):
     """The actual tool-use loop, factored out so it can be driven by either
     a real Anthropic client (run_agent, below) or a scripted stand-in
     (tests/test_agent_eval.py). `server_params` and the MCP session are
@@ -97,7 +100,11 @@ async def run_agent_loop(question: str, client, server_params, model: str = MODE
     call: {"tool": name, "input": ..., "result": the real result text}.
     This is what grounding_eval.py reads as ground truth to check a live
     answer's claims against — added for that purpose, optional and
-    additive, no change to existing callers that don't pass it."""
+    additive, no change to existing callers that don't pass it.
+
+    `run_info`, if passed a dict, gets `stop_reason`: why the last model turn
+    ended ("end_turn" is a finished answer; "max_tokens" is a cut-off one), or
+    "max_rounds" when the loop gave up. The text alone cannot show this."""
     async with stdio_client(server_params) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
@@ -135,12 +142,14 @@ async def run_agent_loop(question: str, client, server_params, model: str = MODE
             for _ in range(max_rounds):
                 response = client.messages.create(
                     model=model,
-                    max_tokens=1024,
+                    max_tokens=MAX_OUTPUT_TOKENS,
                     system=SYSTEM_PROMPT,
                     tools=claude_tools,
                     messages=messages,
                 )
 
+                if run_info is not None:
+                    run_info["stop_reason"] = response.stop_reason
                 if response.stop_reason != "tool_use":
                     final_text = "".join(
                         block.text for block in response.content if block.type == "text"
@@ -183,6 +192,8 @@ async def run_agent_loop(question: str, client, server_params, model: str = MODE
                     })
                 messages.append({"role": "user", "content": tool_results})
 
+            if run_info is not None:
+                run_info["stop_reason"] = "max_rounds"
             return "Agent did not reach a final answer within the call budget."
 
 

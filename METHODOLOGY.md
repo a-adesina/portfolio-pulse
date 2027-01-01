@@ -175,11 +175,21 @@ stored data from the first CI-built dashboard showed it was not: GitHub
 reported 7,594 and 258 open items for two of the five repositories, far
 more than one page, so the open-issue counts shown for them (47 and 49)
 were floors presented as exact figures (`INCIDENT_LOG.md` addendum H).
-The pull now records whether each page came back full. A count read from
-a full page is shown with a leading **≥** on the dashboard and described as
-"at least" in the written positions and decisions. Pagination itself is
-still not implemented, so the true figure for such a repository is not
-known, only that it is at least the one shown. For open issues, pulls made
+The pull now records whether each page came back full. Since 1 Jan 2027 it
+then asks GitHub for the exact total (one GraphQL request per repository,
+made only when a page was full) and uses that. A page that was not full
+keeps its own count, which is already exact. Two cases still leave a lower
+bound, shown with a leading **≥** on the dashboard and as "at least" in the
+written positions: the total could not be read, or it came back below what
+the page itself showed, which means it is wrong (a token that cannot search
+a repository gets 0, not an error). The second case is also logged as
+`count_total_below_list`. Each row records where its counts came from in
+`count_sources`.
+
+**What this costs.** The verifier also uses GitHub's totals, so for a count
+taken this way its check is no longer independent. It labels those rows
+"match (same source)", counts them in its summary, and still checks the one
+thing read differently: the page cannot show more items than the total. For open issues, pulls made
 before the flag existed are marked from GitHub's own open-item total
 (a total at or above one page proves the page was full). For ticket
 activity and merged PRs there is no such fallback: for those pulls the

@@ -75,7 +75,7 @@ ranking:
 | Gap | Severity | Why it matters | Current state |
 |---|---|---|---|
 | Tests not wired to CI | ~~P1~~ **Addressed** | Tests only run when someone remembers to run them locally, not on every change | `.github/workflows/tests.yml` runs the suite on every push/PR across Python 3.10-3.12, using the Actions-provided token so live integration tests get a real chance to run, not just skip; verified running in a real hosted repo from 25 Nov 2026 (first run red on a test defect, since fixed; green on all three versions), see §6 and §10 |
-| No coverage measurement | P2 | 401 tests sounds substantial; the actual percentage of the codebase they exercise is unmeasured | No coverage tool configured |
+| No coverage measurement | P2 | 424 tests sounds substantial; the actual percentage of the codebase they exercise is unmeasured | No coverage tool configured |
 | Renderers and MCP tool wrappers untested by test code | ~~P1~~ **Partially addressed** | `generate_report.py`, `generate_dashboard.py`, and `mcp_server.py`'s tool logic were verified manually and visually, not by automated tests | `generate_dashboard.py` now has render tests (`tests/test_dashboard_render.py`: no spend on the page, no stale claims, text from data files escaped, wording checks). `generate_report.py` and the MCP tool wrappers are still verified once, not regression-protected |
 | No evaluation framework for the agent layer | ~~P1~~ **Partially addressed** | Nothing systematically checked the agent's scaffolding, let alone whether its live judgment stays grounded in tool results over time | `tests/test_agent_eval.py` drives the real `mcp_server.py` subprocess through `agent_client.py`'s real tool-use loop with a scripted model, and already caught two real bugs (see `INCIDENT_LOG.md` #5–#6). This tests the scaffolding the model runs on (tool-schema conversion, multi-round orchestration, structured errors, the call cap) — it does NOT test a live model's actual judgment, which still requires a credential and remains fully untested. Don't let "there's an eval suite now" become "the agent is evaluated" |
 | Never tested at real scale | P2 | Five repos, not forty; no load testing performed | Fixture-scale only |
@@ -357,7 +357,7 @@ The project was published to a public GitHub repository and the
 observed, what went wrong, and what is still unobserved, in the same
 three-way split used elsewhere in this project. The count of defects found
 is reconciled in `INCIDENT_LOG.md` and quoted here: seventeen found by running
-(six before hosting, four after, one on 30 Nov, one on 2 Dec, one on 8 Dec, four on 18 Dec) and twelve found by reading or
+(six before hosting, four after, one on 30 Nov, one on 2 Dec, one on 8 Dec, four on 18 Dec) and thirteen found by reading or
 reasoning. Q, observed on 18 Dec, is counted from 1 Jan 2027, its cause shown by
 before and after on the 19 Dec report.
 
@@ -409,7 +409,7 @@ SHA (`INCIDENT_LOG.md` part M, `OPERATIONAL_INCIDENTS.md` OP-4). Fixed on
 
 **Observed since the 18 Dec build, read 1 Jan 2027:** the 19 Dec 05:22Z verification report, the first after the build: fastapi's search counts are non-zero under its current name (Q; the fix was seen working, and the old name's zero was not re-observed), and of 25 figure rows 17 match, 8 are consistent lower bounds and none diverge. The lower bounds are wide (`psf/requests` open issues at least 53 against an independent 177; Hello-World at least 88 against 6292).
 
-**Still unobserved:** The pull's own CI rollup reading is now observed on hosted runs (110 repo pulls to 31 Dec, none fell back); `check_outputs.py` (built 1 Jan 2027) running or failing on a hosted tick; `pulse_alert.py` firing or a webhook delivering; a
+**Still unobserved:** The pull's own CI rollup reading is now observed on hosted runs (110 repo pulls to 31 Dec, none fell back); `check_outputs.py` (built 1 Jan 2027) running or failing on a hosted tick; the pull's exact counts (built 1 Jan 2027, tested against fakes only); `pulse_alert.py` firing or a webhook delivering; a
 live model (the "Live agent eval" workflow is built and has not been run: no API key secret is set); and whether the 28 Nov counts reached the page limit (that pull
 did not record it; the flags exist from 29 Nov). Scheduled ticks have not
 landed on the cron slots: from 28 Nov to the cron change, 6 ticks in 12
