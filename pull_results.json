@@ -3,24 +3,38 @@
     "repo": "tiangolo/fastapi",
     "default_branch": "master",
     "last_commit_date": "2026-12-31T14:57:32Z",
-    "days_since_last_commit": 0,
+    "days_since_last_commit": 1,
     "stale": false,
     "ci_status": "success",
     "ci_source": "graphql_rollup",
     "open_issues": 1,
-    "tickets_opened_recent": 2,
-    "tickets_closed_recent": 2,
-    "prs_merged_last_30d": 22,
+    "tickets_opened_recent": 3,
+    "tickets_closed_recent": 3,
+    "prs_merged_last_30d": 112,
     "open_issues_capped": false,
-    "tickets_capped": true,
-    "prs_merged_capped": true,
-    "open_issues_total_field_includes_prs": 39
+    "tickets_capped": false,
+    "prs_merged_capped": false,
+    "count_sources": {
+      "open_issues": "paged_list",
+      "tickets": "graphql_total",
+      "prs_merged": "graphql_total"
+    },
+    "count_floors": {
+      "tickets": [
+        2,
+        2
+      ],
+      "prs_merged": [
+        21
+      ]
+    },
+    "open_issues_total_field_includes_prs": 72
   },
   {
     "repo": "pallets/flask",
     "default_branch": "main",
     "last_commit_date": "2026-10-30T15:05:20Z",
-    "days_since_last_commit": 62,
+    "days_since_last_commit": 63,
     "stale": true,
     "ci_status": "success",
     "ci_source": "graphql_rollup",
@@ -31,57 +45,100 @@
     "open_issues_capped": false,
     "tickets_capped": false,
     "prs_merged_capped": false,
+    "count_sources": {
+      "open_issues": "paged_list",
+      "tickets": "paged_list",
+      "prs_merged": "paged_list"
+    },
+    "count_floors": {},
     "open_issues_total_field_includes_prs": 5
   },
   {
     "repo": "psf/requests",
     "default_branch": "main",
     "last_commit_date": "2026-12-28T18:52:25Z",
-    "days_since_last_commit": 3,
+    "days_since_last_commit": 4,
     "stale": false,
     "ci_status": "success",
     "ci_source": "graphql_rollup",
-    "open_issues": 57,
-    "tickets_opened_recent": 16,
+    "open_issues": 181,
+    "tickets_opened_recent": 15,
     "tickets_closed_recent": 6,
     "prs_merged_last_30d": 5,
-    "open_issues_capped": true,
+    "open_issues_capped": false,
     "tickets_capped": false,
     "prs_merged_capped": false,
+    "count_sources": {
+      "open_issues": "graphql_total",
+      "tickets": "paged_list",
+      "prs_merged": "paged_list"
+    },
+    "count_floors": {
+      "open_issues": [
+        57
+      ]
+    },
     "open_issues_total_field_includes_prs": 265
   },
   {
     "repo": "github/gitignore",
     "default_branch": "main",
     "last_commit_date": "2026-12-31T00:25:06Z",
-    "days_since_last_commit": 0,
+    "days_since_last_commit": 1,
     "stale": false,
     "ci_status": "success",
     "ci_source": "graphql_rollup",
     "open_issues": 0,
     "tickets_opened_recent": 0,
     "tickets_closed_recent": 0,
-    "prs_merged_last_30d": 15,
+    "prs_merged_last_30d": 23,
     "open_issues_capped": false,
     "tickets_capped": false,
-    "prs_merged_capped": true,
-    "open_issues_total_field_includes_prs": 22
+    "prs_merged_capped": false,
+    "count_sources": {
+      "open_issues": "paged_list",
+      "tickets": "paged_list",
+      "prs_merged": "graphql_total"
+    },
+    "count_floors": {
+      "prs_merged": [
+        15
+      ]
+    },
+    "open_issues_total_field_includes_prs": 27
   },
   {
     "repo": "octocat/Hello-World",
     "default_branch": "master",
     "last_commit_date": "2012-03-06T23:06:50Z",
-    "days_since_last_commit": 5413,
+    "days_since_last_commit": 5414,
     "stale": true,
     "ci_status": "no_ci_configured",
     "ci_source": "graphql_rollup",
-    "open_issues": 83,
-    "tickets_opened_recent": 71,
-    "tickets_closed_recent": 4,
+    "open_issues": 6317,
+    "tickets_opened_recent": 140,
+    "tickets_closed_recent": 9,
     "prs_merged_last_30d": 0,
-    "open_issues_capped": true,
-    "tickets_capped": true,
-    "prs_merged_capped": true,
-    "open_issues_total_field_includes_prs": 7721
+    "open_issues_capped": false,
+    "tickets_capped": false,
+    "prs_merged_capped": false,
+    "count_sources": {
+      "open_issues": "graphql_total",
+      "tickets": "graphql_total",
+      "prs_merged": "graphql_total"
+    },
+    "count_floors": {
+      "open_issues": [
+        80
+      ],
+      "tickets": [
+        67,
+        4
+      ],
+      "prs_merged": [
+        0
+      ]
+    },
+    "open_issues_total_field_includes_prs": 7724
   }
 ]

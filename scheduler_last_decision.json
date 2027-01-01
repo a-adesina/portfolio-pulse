@@ -1,12 +1,17 @@
 {
-  "should_pull": false,
-  "reason": "not_due",
-  "checked_at": "2027-01-01T17:31:08Z",
-  "pulls_in_last_24h": 1,
+  "should_pull": true,
+  "reason": "baseline_due",
+  "checked_at": "2027-01-01T23:46:49Z",
+  "pulls_in_last_24h": 0,
   "cap": 3,
   "last_pull_at": "2026-12-31T23:40:46Z",
-  "changed_repos": [],
-  "unknown_repos": [],
-  "reason_detail": "only 17.8h since the last pull (< 23h, the 24h baseline less 1h grace for late ticks) and no change detected (or no repos were given to check).",
+  "reason_detail": "24.1h since the last pull, >= the 24h baseline (due from 23h, allowing for late ticks).",
+  "change_cache_refreshed": [
+    "tiangolo/fastapi",
+    "pallets/flask",
+    "psf/requests",
+    "github/gitignore",
+    "octocat/Hello-World"
+  ],
   "trigger": "schedule"
 }
